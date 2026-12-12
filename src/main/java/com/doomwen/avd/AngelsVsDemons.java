@@ -199,7 +199,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       this.controls.clear();
       ConfigurationSection var1 = this.data.getConfigurationSection("players");
       if (var1 != null) {
-         Iterator var2 = var1.getKeys(false).iterator();
+         Iterator<String> var2 = var1.getKeys(false).iterator();
 
          label49:
          while (true) {
@@ -225,7 +225,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                this.controls.add(var4);
             }
 
-            HashSet var5 = new HashSet();
+            HashSet<UUID> var5 = new HashSet<>();
 
             for (String var7 : this.data.getStringList("players." + var3 + ".trust")) {
                try {
@@ -256,7 +256,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    void saveData() {
       if (this.data != null) {
          this.data.set("players", null);
-         HashSet var1 = new HashSet<>(this.roles.keySet());
+         HashSet<UUID> var1 = new HashSet<>(this.roles.keySet());
          var1.addAll(this.levels.keySet());
 
          for (UUID var3 : var1) {
@@ -264,7 +264,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             this.data.set(var4 + ".role", this.roles.getOrDefault(var3, "angel"));
             this.data.set(var4 + ".level", this.levels.getOrDefault(var3, 0));
             this.data.set(var4 + ".controls", this.controls.contains(var3));
-            ArrayList var5 = new ArrayList();
+            ArrayList<String> var5 = new ArrayList<>();
 
             for (UUID var7 : this.trust.getOrDefault(var3, new HashSet<>())) {
                var5.add(var7.toString());
@@ -330,7 +330,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    int cd(Player var1, String var2) {
-      Map var3 = this.cds.get(var1.getUniqueId());
+      Map<String, Integer> var3 = this.cds.get(var1.getUniqueId());
       return var3 == null ? 0 : var3.getOrDefault(var2, 0);
    }
 
@@ -402,7 +402,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       ItemMeta var4 = var3.getItemMeta();
       if (var4 != null) {
          var4.setDisplayName(c(var1));
-         ArrayList var5 = new ArrayList();
+         ArrayList<String> var5 = new ArrayList<>();
 
          for (String var7 : var2) {
             var5.add(c(var7));
@@ -703,7 +703,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                public void run() {
                   if (this.n++ < AngelsVsDemons.this.i("skull_count") && var1.isOnline()) {
                      Vector var2 = var1.getLocation().getDirection().multiply(AngelsVsDemons.this.d("skull_speed"));
-                     Object var1x;
+                     Projectile var1x;
                      if (AngelsVsDemons.this.b("use_pack")) {
                         Snowball var3x = (Snowball)var1.launchProjectile(Snowball.class);
                         var3x.setGravity(false);
@@ -760,12 +760,12 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
       this.sfx(var1.getLocation(), "block.stone.break", 2.0F, 0.6F);
       final Location var6 = var1.getLocation();
-      final ItemDisplay var4 = null;
+      ItemDisplay var4t = null;
       if (this.b("use_pack")) {
          var1.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, var2 * 20, 0));
          Location var5 = var6.clone().add(0.0, -0.5, 0.0);
          var5.setPitch(0.0F);
-         var4 = (ItemDisplay)var5.getWorld().spawn(var5, ItemDisplay.class, var0 -> {
+         var4t = (ItemDisplay)var5.getWorld().spawn(var5, ItemDisplay.class, var0 -> {
             var0.setItemStack(modelItem(Material.STONE, "avd:item/statue"));
             var0.setItemDisplayTransform(ItemDisplayTransform.HEAD);
             var0.setPersistent(false);
@@ -773,6 +773,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          });
       }
 
+      final ItemDisplay var4 = var4t;
       (new BukkitRunnable() {
             int n = 0;
 
@@ -1114,7 +1115,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void secondTick() {
-      for (Map var2 : this.cds.values()) {
+      for (Map<String, Integer> var2 : this.cds.values()) {
          var2.replaceAll((var0, var1) -> var1 - 1);
          var2.values().removeIf(var0 -> var0 <= 0);
       }
@@ -1382,7 +1383,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                return true;
             }
 
-            Set var19 = this.trust.computeIfAbsent(var6.getUniqueId(), var0 -> new HashSet<>());
+            Set<UUID> var19 = this.trust.computeIfAbsent(var6.getUniqueId(), var0 -> new HashSet<>());
             if (var5.equals("trust")) {
                if (var13 == var6) {
                   var6.sendMessage(c("&cYou can't trust yourself"));
@@ -1453,7 +1454,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    public List<String> onTabComplete(CommandSender var1, Command var2, String var3, String[] var4) {
       String var5 = var2.getName().toLowerCase(Locale.ROOT);
-      ArrayList var6 = new ArrayList();
+      ArrayList<String> var6 = new ArrayList<>();
       if ((!var5.equals("settype") || var4.length != 2) && (!var5.equals("select") || var4.length != 1)) {
          if (var5.equals("pvp") && var4.length == 1) {
             var6.addAll(List.of("on", "off"));

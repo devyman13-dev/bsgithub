@@ -272,7 +272,7 @@ final class Cosmetics {
       Cosmetics.S var2 = this.s(var1);
       String var3 = this.wanted(var1);
       if (var3.equals("none")) {
-         for (Entity var5 : new ArrayList(var1.getPassengers())) {
+         for (Entity var5 : new ArrayList<Entity>(var1.getPassengers())) {
             if (var5.getScoreboardTags().contains("avd") || var5.getScoreboardTags().contains("avd_deco")) {
                var5.remove();
             }
@@ -290,7 +290,7 @@ final class Cosmetics {
       }
 
       if (!var3.equals("none")) {
-         for (Entity var82 : new ArrayList(var1.getPassengers())) {
+         for (Entity var82 : new ArrayList<Entity>(var1.getPassengers())) {
             if (!var2.parts.containsValue(var82) && (var82.getScoreboardTags().contains("avd") || var82.getScoreboardTags().contains("avd_deco"))) {
                var82.remove();
             }
