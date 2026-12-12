@@ -15,5 +15,5 @@ jobs:
       - run: mvn -B -q package
       - uses: actions/upload-artifact@v4
         with:
-          name: AngelsVsDemons-jar
+          name: AngelsVsDemonspl-jar
           path: target/AngelsVsDemons-*.jar
