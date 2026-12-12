@@ -1,0 +1,1474 @@
+package com.doomwen.avd;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Color;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.Particle.DustOptions;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.LargeFireball;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Snowball;
+import org.bukkit.entity.WitherSkull;
+import org.bukkit.entity.ItemDisplay.ItemDisplayTransform;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.Vector;
+
+public final class AngelsVsDemons extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
+   FileConfiguration cfg;
+   private File dataFile;
+   private YamlConfiguration data;
+   final Map<UUID, String> roles = new HashMap<>();
+   final Map<UUID, Integer> levels = new HashMap<>();
+   private final Map<UUID, Set<UUID>> trust = new HashMap<>();
+   private final Set<UUID> controls = new HashSet<>();
+   private Location demonSpawn;
+   private boolean maceCrafted;
+   private boolean pvp = true;
+   private final Map<UUID, Map<String, Integer>> cds = new HashMap<>();
+   private final Map<UUID, Integer> souls = new HashMap<>();
+   private final Map<UUID, Integer> furyHits = new HashMap<>();
+   private final Map<UUID, Integer> bladeHits = new HashMap<>();
+   private final Set<UUID> toNether = new HashSet<>();
+   private final Map<UUID, UUID> fireballs = new HashMap<>();
+   private final Map<UUID, UUID> skulls = new HashMap<>();
+   private final Set<UUID> ownExplosions = new HashSet<>();
+   private final Map<UUID, Location> lastPos = new HashMap<>();
+   private final Map<UUID, Integer> spin = new HashMap<>();
+   Cosmetics cosmetics;
+
+   public void onEnable() {
+      this.saveDefaultConfig();
+      this.reloadConfig();
+      this.cfg = this.getConfig();
+      this.loadData();
+      Bukkit.getPluginManager().registerEvents(this, this);
+
+      for (String var2 : Arrays.asList(
+         "ability1",
+         "ability2",
+         "controls",
+         "levelinfo",
+         "level",
+         "settype",
+         "select",
+         "cooldown",
+         "trust",
+         "untrust",
+         "weapons",
+         "levelitem",
+         "pvp",
+         "demonspawn",
+         "avdreload"
+      )) {
+         PluginCommand var3 = this.getCommand(var2);
+         if (var3 != null) {
+            var3.setExecutor(this);
+            var3.setTabCompleter(this);
+         }
+      }
+
+      this.registerRecipes();
+      this.cosmetics = new Cosmetics(this);
+      this.cosmetics.removeLeftovers();
+      this.cosmetics.start();
+      (new BukkitRunnable() {
+         public void run() {
+            AngelsVsDemons.this.secondTick();
+         }
+      }).runTaskTimer(this, 20L, 20L);
+      (new BukkitRunnable() {
+         public void run() {
+            for (Player var2 : Bukkit.getOnlinePlayers()) {
+               AngelsVsDemons.this.actionbar(var2);
+            }
+         }
+      }).runTaskTimer(this, 10L, 20L);
+      (new BukkitRunnable() {
+         public void run() {
+            for (Player var2 : Bukkit.getOnlinePlayers()) {
+               if (var2.getGameMode() != GameMode.SPECTATOR) {
+                  AngelsVsDemons.this.auras(var2);
+               }
+            }
+         }
+      }).runTaskTimer(this, 4L, 4L);
+      (new BukkitRunnable() {
+         public void run() {
+            AngelsVsDemons.this.saveData();
+         }
+      }).runTaskTimer(this, 6000L, 6000L);
+
+      for (Player var5 : Bukkit.getOnlinePlayers()) {
+         this.ensurePlayer(var5);
+         this.refreshName(var5);
+      }
+
+      this.getLogger().info("Angels vs Demons enabled.");
+   }
+
+   public void onDisable() {
+      if (this.cosmetics != null) {
+         this.cosmetics.shutdown();
+      }
+
+      Bukkit.removeRecipe(new NamespacedKey(this, "angelic_blade"));
+      Bukkit.removeRecipe(new NamespacedKey(this, "demonic_blade"));
+      Bukkit.removeRecipe(new NamespacedKey(this, "rebirth"));
+      this.saveData();
+   }
+
+   int i(String var1) {
+      return this.cfg.getInt(var1);
+   }
+
+   double d(String var1) {
+      return this.cfg.getDouble(var1);
+   }
+
+   boolean b(String var1) {
+      return this.cfg.getBoolean(var1);
+   }
+
+   String s(String var1) {
+      String var2 = this.cfg.getString(var1);
+      return var2 == null ? "" : var2;
+   }
+
+   static String c(String var0) {
+      return ChatColor.translateAlternateColorCodes('&', var0);
+   }
+
+   private void loadData() {
+      this.dataFile = new File(this.getDataFolder(), "data.yml");
+      this.data = YamlConfiguration.loadConfiguration(this.dataFile);
+      this.roles.clear();
+      this.levels.clear();
+      this.trust.clear();
+      this.controls.clear();
+      ConfigurationSection var1 = this.data.getConfigurationSection("players");
+      if (var1 != null) {
+         Iterator var2 = var1.getKeys(false).iterator();
+
+         label49:
+         while (true) {
+            String var3;
+            UUID var4;
+            while (true) {
+               if (!var2.hasNext()) {
+                  break label49;
+               }
+
+               var3 = (String)var2.next();
+
+               try {
+                  var4 = UUID.fromString(var3);
+                  break;
+               } catch (IllegalArgumentException var10) {
+               }
+            }
+
+            this.roles.put(var4, this.data.getString("players." + var3 + ".role", "angel"));
+            this.levels.put(var4, this.data.getInt("players." + var3 + ".level", 0));
+            if (this.data.getBoolean("players." + var3 + ".controls", false)) {
+               this.controls.add(var4);
+            }
+
+            HashSet var5 = new HashSet();
+
+            for (String var7 : this.data.getStringList("players." + var3 + ".trust")) {
+               try {
+                  var5.add(UUID.fromString(var7));
+               } catch (IllegalArgumentException var9) {
+               }
+            }
+
+            this.trust.put(var4, var5);
+         }
+      }
+
+      this.maceCrafted = this.data.getBoolean("mace_crafted", false);
+      this.pvp = this.data.getBoolean("pvp", true);
+      String var11 = this.data.getString("demonspawn.world");
+      if (var11 != null && Bukkit.getWorld(var11) != null) {
+         this.demonSpawn = new Location(
+            Bukkit.getWorld(var11),
+            this.data.getDouble("demonspawn.x"),
+            this.data.getDouble("demonspawn.y"),
+            this.data.getDouble("demonspawn.z"),
+            (float)this.data.getDouble("demonspawn.yaw"),
+            (float)this.data.getDouble("demonspawn.pitch")
+         );
+      }
+   }
+
+   void saveData() {
+      if (this.data != null) {
+         this.data.set("players", null);
+         HashSet var1 = new HashSet<>(this.roles.keySet());
+         var1.addAll(this.levels.keySet());
+
+         for (UUID var3 : var1) {
+            String var4 = "players." + var3;
+            this.data.set(var4 + ".role", this.roles.getOrDefault(var3, "angel"));
+            this.data.set(var4 + ".level", this.levels.getOrDefault(var3, 0));
+            this.data.set(var4 + ".controls", this.controls.contains(var3));
+            ArrayList var5 = new ArrayList();
+
+            for (UUID var7 : this.trust.getOrDefault(var3, new HashSet<>())) {
+               var5.add(var7.toString());
+            }
+
+            this.data.set(var4 + ".trust", var5);
+         }
+
+         this.data.set("mace_crafted", this.maceCrafted);
+         this.data.set("pvp", this.pvp);
+         if (this.demonSpawn != null && this.demonSpawn.getWorld() != null) {
+            this.data.set("demonspawn.world", this.demonSpawn.getWorld().getName());
+            this.data.set("demonspawn.x", this.demonSpawn.getX());
+            this.data.set("demonspawn.y", this.demonSpawn.getY());
+            this.data.set("demonspawn.z", this.demonSpawn.getZ());
+            this.data.set("demonspawn.yaw", (double)this.demonSpawn.getYaw());
+            this.data.set("demonspawn.pitch", (double)this.demonSpawn.getPitch());
+         }
+
+         try {
+            this.data.save(this.dataFile);
+         } catch (IOException var8) {
+            this.getLogger().warning("Could not save data.yml: " + var8.getMessage());
+         }
+      }
+   }
+
+   String role(Player var1) {
+      return this.roles.getOrDefault(var1.getUniqueId(), "angel");
+   }
+
+   boolean isAngel(Player var1) {
+      return this.role(var1).equals("angel");
+   }
+
+   int getLevel(Player var1) {
+      return this.levels.getOrDefault(var1.getUniqueId(), 0);
+   }
+
+   void setLevel(Player var1, int var2) {
+      this.levels.put(var1.getUniqueId(), Math.max(0, Math.min(var2, this.i("max_level"))));
+   }
+
+   void setRole(Player var1, String var2) {
+      this.roles.put(var1.getUniqueId(), var2);
+      this.refreshName(var1);
+      if (this.cosmetics != null) {
+         this.cosmetics.rebuild(var1);
+      }
+   }
+
+   private void ensurePlayer(Player var1) {
+      if (!this.roles.containsKey(var1.getUniqueId())) {
+         this.roles.put(var1.getUniqueId(), "angel");
+         this.levels.put(var1.getUniqueId(), 0);
+      }
+   }
+
+   void refreshName(Player var1) {
+      String var2 = this.isAngel(var1) ? c(this.s("angel_icon") + " &7| &f" + var1.getName()) : c(this.s("demon_icon") + " &7| &c" + var1.getName());
+      var1.setDisplayName(var2);
+      var1.setPlayerListName(var2);
+   }
+
+   int cd(Player var1, String var2) {
+      Map var3 = this.cds.get(var1.getUniqueId());
+      return var3 == null ? 0 : var3.getOrDefault(var2, 0);
+   }
+
+   void setCd(Player var1, String var2, int var3) {
+      this.cds.computeIfAbsent(var1.getUniqueId(), var0 -> new HashMap<>()).put(var2, var3);
+   }
+
+   private String cdText(Player var1, String var2) {
+      int var3 = this.cd(var1, var2);
+      return var3 <= 0 ? "&aReady" : "&c" + var3 + "s";
+   }
+
+   boolean canHurt(Entity var1, Entity var2) {
+      return this.trust.getOrDefault(var1.getUniqueId(), new HashSet<>()).contains(var2.getUniqueId())
+         ? false
+         : !this.trust.getOrDefault(var2.getUniqueId(), new HashSet<>()).contains(var1.getUniqueId());
+   }
+
+   void notify(Player var1, String var2) {
+      this.setCd(var1, "bar", 2);
+      Cosmetics.actionBar(var1, c(var2));
+   }
+
+   void sfx(Location var1, String var2, float var3, float var4) {
+      if (var1.getWorld() != null) {
+         for (Player var6 : var1.getWorld().getPlayers()) {
+            if (var6.getLocation().distance(var1) <= 24.0) {
+               var6.playSound(var1, var2, var3, var4);
+            }
+         }
+      }
+   }
+
+   private static String nameOf(ItemStack var0) {
+      if (var0 != null && var0.hasItemMeta()) {
+         ItemMeta var1 = var0.getItemMeta();
+         return var1 != null && var1.hasDisplayName() ? ChatColor.stripColor(var1.getDisplayName()) : "";
+      } else {
+         return "";
+      }
+   }
+
+   boolean isAngelBlade(ItemStack var1) {
+      return var1 != null && var1.getType() == Material.NETHERITE_SWORD && nameOf(var1).contains("Angelic Blade");
+   }
+
+   boolean isDemonBlade(ItemStack var1) {
+      return var1 != null && var1.getType() == Material.NETHERITE_SWORD && nameOf(var1).contains("Demonic Blade");
+   }
+
+   void overlay(Player var1, String var2, String var3) {
+      if (this.b("use_pack")) {
+         var1.sendTitle(var3 + var2, "", 0, 20, 10);
+      }
+   }
+
+   void trueDamage(LivingEntity var1, double var2, Entity var4) {
+      if (!var1.isDead()) {
+         if (var1.getHealth() - var2 <= 0.0) {
+            var1.damage(1000.0, var4);
+         } else {
+            var1.setHealth(var1.getHealth() - var2);
+         }
+      }
+   }
+
+   static ItemStack named(Material var0, String var1, List<String> var2) {
+      ItemStack var3 = new ItemStack(var0);
+      ItemMeta var4 = var3.getItemMeta();
+      if (var4 != null) {
+         var4.setDisplayName(c(var1));
+         ArrayList var5 = new ArrayList();
+
+         for (String var7 : var2) {
+            var5.add(c(var7));
+         }
+
+         var4.setLore(var5);
+         var3.setItemMeta(var4);
+      }
+
+      return var3;
+   }
+
+   ItemStack levelItem() {
+      return named(Material.ECHO_SHARD, "&aExtra Level", List.of("&bRight click to consume"));
+   }
+
+   ItemStack rebirthItem() {
+      return named(Material.AMETHYST_SHARD, "&d&lRebirth", List.of("&7Become an Angel.. Again"));
+   }
+
+   ItemStack blade(boolean var1) {
+      ItemStack var2 = var1
+         ? named(
+            Material.NETHERITE_SWORD,
+            "&f&lAngelic Blade",
+            List.of("&6ᴀʙɪʟɪᴛʏ", "&b(Offhand) &7Next hit turns your enemy into a statue", "&7Every 10th hit flashbangs your enemy")
+         )
+         : named(
+            Material.NETHERITE_SWORD,
+            "&c&lDemonic Blade",
+            List.of("&6ᴀʙɪʟɪᴛʏ", "&b(Offhand) &7Shoot 3 wither skulls", "&b(Shift + Offhand) &7Spend souls to heal", "&7Every hit gives you a soul")
+         );
+      ItemMeta var3 = var2.getItemMeta();
+      if (var3 != null) {
+         var3.addEnchant(Enchantment.SHARPNESS, 5, true);
+         if (var1) {
+            var3.addEnchant(Enchantment.SMITE, 5, true);
+         } else {
+            var3.addEnchant(Enchantment.FIRE_ASPECT, 4, true);
+         }
+
+         if (this.b("use_pack")) {
+            NamespacedKey var4 = NamespacedKey.fromString(this.s(var1 ? "angel_blade_model" : "demon_blade_model"));
+            if (var4 != null) {
+               var3.setItemModel(var4);
+            }
+         }
+
+         var2.setItemMeta(var3);
+      }
+
+      return var2;
+   }
+
+   static ItemStack modelItem(Material var0, String var1) {
+      ItemStack var2 = new ItemStack(var0);
+      ItemMeta var3 = var2.getItemMeta();
+      NamespacedKey var4 = NamespacedKey.fromString(var1);
+      if (var3 != null && var4 != null) {
+         var3.setItemModel(var4);
+         var2.setItemMeta(var3);
+      }
+
+      return var2;
+   }
+
+   static void dust(Location var0, int var1, int var2, int var3, float var4) {
+      if (var0.getWorld() != null) {
+         var0.getWorld().spawnParticle(Particle.DUST, var0, 1, 0.0, 0.0, 0.0, 0.0, new DustOptions(Color.fromRGB(var1, var2, var3), var4), true);
+      }
+   }
+
+   static void ring(Location var0, double var1, int var3, int var4, int var5, int var6, float var7) {
+      for (int var8 = 1; var8 <= var3; var8++) {
+         double var9 = Math.toRadians(var8 * 360.0 / var3);
+         dust(var0.clone().add(var1 * Math.cos(var9), 0.0, var1 * Math.sin(var9)), var4, var5, var6, var7);
+      }
+   }
+
+   static void crown(Location var0) {
+      for (int var1 = 1; var1 <= 6; var1++) {
+         double var2 = Math.toRadians(var1 * 60);
+
+         for (int var4 = 1; var4 <= 3; var4++) {
+            double var5 = 0.26 + 0.03 * var4;
+            dust(var0.clone().add(var5 * Math.cos(var2), 0.1 * var4, var5 * Math.sin(var2)), 170, 0, 0, 0.8F);
+         }
+      }
+   }
+
+   static void dome(Location var0, double var1, int var3) {
+      if (var0.getWorld() != null) {
+         for (int var4 = 1; var4 <= var3; var4++) {
+            double var5 = (double)var4 / var3;
+            double var7 = Math.sqrt(1.0 - var5 * var5);
+            double var9 = Math.toRadians(var4 * 137.5);
+            var0.getWorld()
+               .spawnParticle(
+                  Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 1, 0.0, 0.0, 0.0, 0.01, null, true
+               );
+         }
+      }
+   }
+
+   void ability1(Player var1) {
+      if (this.cd(var1, "frozen") <= 0) {
+         if (this.getLevel(var1) < this.i("level_ability1")) {
+            this.notify(var1, "&c\ud83d\udd12 Reach level " + this.i("level_ability1") + " to unlock this ability");
+         } else {
+            if (this.isAngel(var1)) {
+               this.divineLight(var1);
+            } else {
+               this.fireball(var1);
+            }
+         }
+      }
+   }
+
+   void ability2(Player var1) {
+      if (this.cd(var1, "frozen") <= 0) {
+         if (this.getLevel(var1) < this.i("level_ability2")) {
+            this.notify(var1, "&c\ud83d\udd12 Reach level " + this.i("level_ability2") + " to unlock this ability");
+         } else {
+            if (this.isAngel(var1)) {
+               this.angelFury(var1);
+            } else {
+               this.hellfire(var1);
+            }
+         }
+      }
+   }
+
+   private void divineLight(Player var1) {
+      int var2 = this.cd(var1, "divine");
+      if (var2 > 0) {
+         this.notify(var1, "&f☀ Divine Light &7on cooldown &c" + var2 + "s");
+      } else {
+         this.setCd(var1, "divine", this.i("divine_cooldown"));
+         this.cosmetics.spread(var1, 30);
+         final Location var3 = var1.getLocation().add(0.0, 0.2, 0.0);
+         this.sfx(var3, "block.beacon.activate", 2.0F, 1.6F);
+         this.sfx(var3, "entity.firework_rocket.twinkle", 2.0F, 0.8F);
+         double var4 = this.d("divine_radius");
+
+         for (Player var7 : var1.getWorld().getPlayers()) {
+            if (var7 != var1 && !(var7.getLocation().distance(var1.getLocation()) > var4) && this.canHurt(var1, var7)) {
+               var7.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, this.i("divine_blind") * 20, 0));
+               var7.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, this.i("divine_slow") * 20, 1));
+               this.overlay(var7, this.s("glyph_flash"), "§f");
+               this.notify(var7, "&f☀ &lBlinded by divine light");
+            }
+         }
+
+         (new BukkitRunnable() {
+            int k = 1;
+
+            public void run() {
+               if (this.k > 8) {
+                  this.cancel();
+               } else {
+                  AngelsVsDemons.ring(var3, this.k * 0.7, 20 + this.k * 4, 255, 255, 220, 1.4F);
+                  if (var3.getWorld() != null) {
+                     var3.getWorld().spawnParticle(Particle.END_ROD, var3, 6, this.k * 0.5, 0.2, this.k * 0.5, 0.0, null, true);
+                  }
+
+                  this.k++;
+               }
+            }
+         }).runTaskTimer(this, 0L, 1L);
+      }
+   }
+
+   private void angelFury(Player var1) {
+      int var2 = this.cd(var1, "fury");
+      if (var2 > 0) {
+         this.notify(var1, "&e⚡ Angel Fury &7on cooldown &c" + var2 + "s");
+      } else {
+         this.setCd(var1, "fury", this.i("fury_cooldown"));
+         this.setCd(var1, "furyon", this.i("fury_duration"));
+         this.cosmetics.spread(var1, 60);
+         this.furyHits.put(var1.getUniqueId(), 0);
+         this.sfx(var1.getLocation(), "entity.lightning_bolt.thunder", 1.0F, 1.5F);
+         this.sfx(var1.getLocation(), "block.amethyst_block.resonate", 2.0F, 1.0F);
+         var1.sendTitle(c("&e&lANGEL FURY"), c("&f" + Math.round(this.d("fury_reduction") * 100.0) + "% less damage"), 10, 50, 10);
+      }
+   }
+
+   private void fireball(Player var1) {
+      int var2 = this.cd(var1, "fireball");
+      if (var2 > 0) {
+         this.notify(var1, "&c\ud83d\udd25 Fireball &7on cooldown &c" + var2 + "s");
+      } else {
+         this.setCd(var1, "fireball", this.i("fireball_cooldown"));
+         this.cosmetics.spread(var1, 18);
+         final LargeFireball var3 = (LargeFireball)var1.launchProjectile(LargeFireball.class);
+         var3.setVelocity(var1.getLocation().getDirection().multiply(this.d("fireball_speed")));
+         if (this.b("fireball_model") && this.b("use_pack")) {
+            var3.setDisplayItem(modelItem(Material.FIRE_CHARGE, "avd:item/animated_fire"));
+         }
+
+         this.fireballs.put(var3.getUniqueId(), var1.getUniqueId());
+         this.sfx(var1.getLocation(), "entity.ghast.shoot", 2.0F, 0.8F);
+         (new BukkitRunnable() {
+            int n = 0;
+
+            public void run() {
+               if (this.n++ <= 200 && !var3.isDead() && var3.isValid()) {
+                  var3.getWorld().spawnParticle(Particle.FLAME, var3.getLocation(), 3, 0.15, 0.15, 0.15, 0.0, null, true);
+                  AngelsVsDemons.dust(var3.getLocation(), 173, 40, 0, 2.0F);
+               } else {
+                  this.cancel();
+               }
+            }
+         }).runTaskTimer(this, 0L, 2L);
+      }
+   }
+
+   private void hellfire(final Player var1) {
+      int var2 = this.cd(var1, "hellfire");
+      if (var2 > 0) {
+         this.notify(var1, "&4\ud83d\udd25 Hellfire &7on cooldown &c" + var2 + "s");
+      } else {
+         this.setCd(var1, "hellfire", this.i("hellfire_cooldown"));
+         this.cosmetics.spread(var1, (this.i("hellfire_charge") + this.i("hellfire_duration")) * 20 + 10);
+         final Location var3 = var1.getLocation();
+         final double var4 = this.d("hellfire_radius");
+         this.sfx(var3, "block.portal.trigger", 1.0F, 0.6F);
+         final int var6 = this.i("hellfire_charge") * 10;
+         final int var7 = this.i("hellfire_duration") * 4;
+         (new BukkitRunnable() {
+               int k = 1;
+               int pulse = 0;
+               int wait = 0;
+
+               public void run() {
+                  if (this.k <= var6) {
+                     AngelsVsDemons.ring(var3, var4 * (1.0 - (double)this.k / var6) + 0.5, 30, 200, 30, 0, 1.4F);
+                     this.k++;
+                     if (this.k > var6) {
+                        AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
+                        AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
+                        if (AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
+                           var1.sendTitle("§f" + AngelsVsDemons.this.s("glyph_fire"), "", 0, AngelsVsDemons.this.i("hellfire_duration") * 20, 10);
+                        }
+                     }
+                  } else if (this.wait-- <= 0) {
+                     this.wait = 1;
+                     if (this.pulse++ < var7 && var3.getWorld() != null) {
+                        AngelsVsDemons.dome(var3, var4, 120);
+
+                        for (Entity var2x : var3.getWorld().getNearbyEntities(var3, var4, var4, var4)) {
+                           if (var2x instanceof LivingEntity var3x
+                              && var2x != var1
+                              && !(var2x.getLocation().distance(var3) > var4)
+                              && AngelsVsDemons.this.canHurt(var1, var2x)) {
+                              var3x.setFireTicks(60);
+                              AngelsVsDemons.this.trueDamage(var3x, AngelsVsDemons.this.d("hellfire_damage"), var1);
+                              if (var2x instanceof Player var4x) {
+                                 AngelsVsDemons.this.overlay(var4x, AngelsVsDemons.this.s("glyph_fog"), "§x§F§F§3§3§0§0");
+                              }
+                           }
+                        }
+                     } else {
+                        this.cancel();
+                     }
+                  }
+               }
+            })
+            .runTaskTimer(this, 0L, 2L);
+      }
+   }
+
+   private void bladePrimary(final Player var1) {
+      if (this.cd(var1, "frozen") <= 0) {
+         if (this.isAngel(var1)) {
+            int var2 = this.cd(var1, "statue");
+            if (var2 > 0) {
+               this.notify(var1, "&f\ud83d\uddff Statue &7on cooldown &c" + var2 + "s");
+               return;
+            }
+
+            this.setCd(var1, "statue", this.i("blade_cooldown"));
+            this.setCd(var1, "statueon", 15);
+            this.sfx(var1.getLocation(), "block.amethyst_block.resonate", 2.0F, 0.6F);
+            this.notify(var1, "&f\ud83d\uddff Your next hit turns the enemy into a statue");
+         } else {
+            int var3 = this.cd(var1, "skulls");
+            if (var3 > 0) {
+               this.notify(var1, "&5☠ Skulls &7on cooldown &c" + var3 + "s");
+               return;
+            }
+
+            this.setCd(var1, "skulls", this.i("skull_cooldown"));
+            this.cosmetics.spread(var1, 20);
+            (new BukkitRunnable() {
+               int n = 0;
+
+               public void run() {
+                  if (this.n++ < AngelsVsDemons.this.i("skull_count") && var1.isOnline()) {
+                     Vector var2 = var1.getLocation().getDirection().multiply(AngelsVsDemons.this.d("skull_speed"));
+                     Object var1x;
+                     if (AngelsVsDemons.this.b("use_pack")) {
+                        Snowball var3x = (Snowball)var1.launchProjectile(Snowball.class);
+                        var3x.setGravity(false);
+                        var3x.setItem(AngelsVsDemons.modelItem(Material.SNOWBALL, "avd:item/skull"));
+                        var1x = var3x;
+                     } else {
+                        var1x = var1.launchProjectile(WitherSkull.class);
+                     }
+
+                     var1x.setVelocity(var2);
+                     AngelsVsDemons.this.skulls.put(var1x.getUniqueId(), var1.getUniqueId());
+                     AngelsVsDemons.this.sfx(var1.getLocation(), "entity.wither.shoot", 1.5F, 1.2F);
+                  } else {
+                     this.cancel();
+                  }
+               }
+            }).runTaskTimer(this, 0L, 4L);
+         }
+      }
+   }
+
+   private void bladeSecondary(Player var1) {
+      if (!this.isAngel(var1)) {
+         int var2 = this.souls.getOrDefault(var1.getUniqueId(), 0);
+         if (var2 <= 0) {
+            this.notify(var1, "&5☠ You have no souls");
+         } else {
+            double var3 = var2 * 0.5;
+
+            double var5;
+            try {
+               var5 = var1.getMaxHealth();
+            } catch (Throwable var8) {
+               var5 = 20 + (var1.hasPotionEffect(PotionEffectType.HEALTH_BOOST) ? 4 * this.i("healthboost") : 0);
+            }
+
+            var1.setHealth(Math.min(var5, var1.getHealth() + var3));
+            this.souls.put(var1.getUniqueId(), 0);
+            this.sfx(var1.getLocation(), "entity.wither.ambient", 1.5F, 1.5F);
+            var1.getWorld().spawnParticle(Particle.HEART, var1.getLocation().add(0.0, 1.0, 0.0), 12, 0.5, 0.5, 0.5, 0.0, null, true);
+            this.notify(var1, "&5☠ Souls consumed &7(+" + var3 + " hearts)");
+         }
+      }
+   }
+
+   private void statue(LivingEntity var1) {
+      final int var2 = this.i("blade_statue_time");
+      var1.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, var2 * 20, 9));
+      var1.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, var2 * 20, 9));
+      if (var1 instanceof Player var3) {
+         this.setCd(var3, "frozen", var2);
+         var3.sendTitle(c("&7&lSTATUE"), c("&fYou are frozen"), 10, 50, 10);
+      }
+
+      this.sfx(var1.getLocation(), "block.stone.break", 2.0F, 0.6F);
+      final Location var6 = var1.getLocation();
+      final ItemDisplay var4 = null;
+      if (this.b("use_pack")) {
+         var1.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, var2 * 20, 0));
+         Location var5 = var6.clone().add(0.0, -0.5, 0.0);
+         var5.setPitch(0.0F);
+         var4 = (ItemDisplay)var5.getWorld().spawn(var5, ItemDisplay.class, var0 -> {
+            var0.setItemStack(modelItem(Material.STONE, "avd:item/statue"));
+            var0.setItemDisplayTransform(ItemDisplayTransform.HEAD);
+            var0.setPersistent(false);
+            var0.addScoreboardTag("avd");
+         });
+      }
+
+      (new BukkitRunnable() {
+            int n = 0;
+
+            public void run() {
+               if (this.n++ >= var2 * 5) {
+                  if (var4 != null) {
+                     var4.remove();
+                  }
+
+                  AngelsVsDemons.this.sfx(var6, "block.stone.break", 2.0F, 1.2F);
+                  this.cancel();
+               } else {
+                  if (var6.getWorld() != null) {
+                     var6.getWorld()
+                        .spawnParticle(
+                           Particle.DUST, var6.clone().add(0.0, 1.0, 0.0), 14, 0.3, 0.8, 0.3, 0.0, new DustOptions(Color.fromRGB(150, 150, 150), 2.0F), true
+                        );
+                  }
+               }
+            }
+         })
+         .runTaskTimer(this, 0L, 4L);
+   }
+
+   private void flashbang(LivingEntity var1) {
+      var1.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0));
+      var1.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1));
+      if (var1 instanceof Player var2) {
+         this.overlay(var2, this.s("glyph_flash"), "§f");
+      }
+
+      this.sfx(var1.getLocation(), "entity.firework_rocket.blast", 2.0F, 1.3F);
+      var1.getWorld().spawnParticle(Particle.END_ROD, var1.getLocation().add(0.0, 1.0, 0.0), 25, 0.4, 0.6, 0.4, 0.0, null, true);
+   }
+
+   @EventHandler
+   public void onJoin(PlayerJoinEvent var1) {
+      Player var2 = var1.getPlayer();
+      this.ensurePlayer(var2);
+      this.refreshName(var2);
+   }
+
+   @EventHandler
+   public void onQuit(PlayerQuitEvent var1) {
+      UUID var2 = var1.getPlayer().getUniqueId();
+      this.cosmetics.forget(var1.getPlayer());
+      this.lastPos.remove(var2);
+      this.spin.remove(var2);
+   }
+
+   @EventHandler
+   public void onSwap(PlayerSwapHandItemsEvent var1) {
+      Player var2 = var1.getPlayer();
+      ItemStack var3 = var2.getInventory().getItemInMainHand();
+      if (!this.isAngelBlade(var3) && !this.isDemonBlade(var3)) {
+         if (this.controls.contains(var2.getUniqueId())) {
+            var1.setCancelled(true);
+            if (var2.isSneaking()) {
+               this.ability2(var2);
+            } else {
+               this.ability1(var2);
+            }
+         }
+      } else {
+         var1.setCancelled(true);
+         if (var2.isSneaking()) {
+            this.bladeSecondary(var2);
+         } else {
+            this.bladePrimary(var2);
+         }
+      }
+   }
+
+   @EventHandler
+   public void onInteract(PlayerInteractEvent var1) {
+      Action var2 = var1.getAction();
+      if (var2 == Action.LEFT_CLICK_AIR || var2 == Action.LEFT_CLICK_BLOCK) {
+         this.cosmetics.swing(var1.getPlayer());
+      } else if (var2 == Action.RIGHT_CLICK_AIR || var2 == Action.RIGHT_CLICK_BLOCK) {
+         if (var1.getHand() == EquipmentSlot.HAND) {
+            Player var3 = var1.getPlayer();
+            ItemStack var4 = var1.getItem();
+            if (var4 != null) {
+               if (var4.getType() == Material.AMETHYST_SHARD && nameOf(var4).contains("Rebirth")) {
+                  if (this.cd(var3, "item") > 0) {
+                     return;
+                  }
+
+                  this.setCd(var3, "item", 1);
+                  if (!this.isAngel(var3)) {
+                     var4.setAmount(var4.getAmount() - 1);
+                     this.setRole(var3, "angel");
+                     this.sfx(var3.getLocation(), "block.beacon.power_select", 2.0F, 1.5F);
+                     var3.sendTitle(c("&f&lREBORN"), c("&7You are an &fAngel &7once again"), 10, 50, 10);
+                     var3.getWorld().spawnParticle(Particle.END_ROD, var3.getLocation().add(0.0, 1.0, 0.0), 60, 0.6, 1.0, 0.6, 0.0, null, true);
+                  } else {
+                     var3.sendMessage(c("&cOnly demons can be reborn"));
+                  }
+               } else if (var4.getType() == Material.ECHO_SHARD && nameOf(var4).contains("Extra Level")) {
+                  if (this.cd(var3, "item") > 0) {
+                     return;
+                  }
+
+                  this.setCd(var3, "item", 1);
+                  if (this.getLevel(var3) < this.i("max_level")) {
+                     this.setLevel(var3, this.getLevel(var3) + 1);
+                     var4.setAmount(var4.getAmount() - 1);
+                     var3.sendMessage(c("&fYou are on &a" + this.getLevel(var3) + " &flevel(s)"));
+                  } else {
+                     var3.sendMessage(c("&cYou are &boverflowing &cwith power"));
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   @EventHandler
+   public void onDamage(EntityDamageEvent var1) {
+      if (var1.getEntity() instanceof Player var2) {
+         if (var1.getCause() == DamageCause.FALL && this.isAngel(var2)) {
+            var1.setCancelled(true);
+            ring(var2.getLocation(), 1.3, 24, 217, 219, 186, 1.0F);
+            return;
+         }
+
+         if (this.cd(var2, "furyon") > 0) {
+            var1.setDamage(var1.getDamage() * (1.0 - this.d("fury_reduction")));
+         }
+      }
+
+      if (var1 instanceof EntityDamageByEntityEvent var9 && var9.getDamager() instanceof Player var10) {
+         Entity var11 = var1.getEntity();
+         if (this.cd(var10, "frozen") > 0) {
+            var1.setCancelled(true);
+         } else {
+            if (var11 instanceof Player) {
+               if (!this.pvp) {
+                  var1.setCancelled(true);
+                  this.notify(var10, "&4PvP &fis &coff");
+                  return;
+               }
+
+               if (!this.canHurt(var10, var11)) {
+                  var1.setCancelled(true);
+                  return;
+               }
+            }
+
+            this.cosmetics.swing(var10);
+            UUID var5 = var10.getUniqueId();
+            ItemStack var6 = var10.getInventory().getItemInMainHand();
+            if (this.cd(var10, "furyon") > 0) {
+               int var7 = this.furyHits.getOrDefault(var5, 0) + 1;
+               if (var7 >= this.i("fury_strike_every")) {
+                  var7 = 0;
+                  var11.getWorld().strikeLightningEffect(var11.getLocation());
+                  var1.setDamage(var1.getDamage() + this.d("fury_strike_damage"));
+               }
+
+               this.furyHits.put(var5, var7);
+            }
+
+            if (this.isAngel(var10) && this.isAngelBlade(var6) && var11 instanceof LivingEntity var12) {
+               int var8 = this.bladeHits.getOrDefault(var5, 0) + 1;
+               if (var8 >= this.i("blade_flash_hits")) {
+                  var8 = 0;
+                  this.flashbang(var12);
+               }
+
+               this.bladeHits.put(var5, var8);
+               if (this.cd(var10, "statueon") > 0) {
+                  this.setCd(var10, "statueon", 0);
+                  this.statue(var12);
+               }
+            }
+
+            if (!this.isAngel(var10) && this.isDemonBlade(var6)) {
+               int var13 = this.souls.getOrDefault(var5, 0);
+               if (var13 < this.i("max_souls")) {
+                  var13++;
+               }
+
+               this.souls.put(var5, var13);
+               this.notify(var10, "&5☠ Souls &f" + var13 + "&7/" + this.i("max_souls"));
+            }
+         }
+      }
+   }
+
+   @EventHandler
+   public void onProjectileHit(ProjectileHitEvent var1) {
+      Projectile var2 = var1.getEntity();
+      UUID var3 = var2.getUniqueId();
+      if (this.fireballs.containsKey(var3)) {
+         this.fireballs.remove(var3);
+         this.ownExplosions.add(var3);
+         Location var11 = var2.getLocation();
+         var2.remove();
+         if (var11.getWorld() != null) {
+            var11.getWorld().createExplosion(var11, (float)this.d("fireball_power"));
+         }
+
+         Bukkit.getScheduler().runTaskLater(this, () -> this.ownExplosions.remove(var3), 100L);
+      } else {
+         if (this.skulls.containsKey(var3)) {
+            Player var4 = Bukkit.getPlayer(this.skulls.remove(var3));
+            this.ownExplosions.add(var3);
+            Bukkit.getScheduler().runTaskLater(this, () -> this.ownExplosions.remove(var3), 100L);
+            Location var5 = var2.getLocation();
+            var2.remove();
+            if (var5.getWorld() == null) {
+               return;
+            }
+
+            this.sfx(var5, "entity.wither.break_block", 1.0F, 1.4F);
+            var5.getWorld().spawnParticle(Particle.DUST, var5, 30, 1.0, 1.0, 1.0, 0.0, new DustOptions(Color.fromRGB(40, 0, 60), 2.0F), true);
+            double var6 = this.d("skull_radius");
+
+            for (Entity var9 : var5.getWorld().getNearbyEntities(var5, var6, var6, var6)) {
+               if (var9 instanceof LivingEntity var10
+                  && !(var9.getLocation().distance(var5) > var6)
+                  && (var4 == null || var9 != var4 && this.canHurt(var4, var9))) {
+                  if (var9 instanceof Player) {
+                     this.trueDamage(var10, this.d("skull_damage"), var4);
+                  } else {
+                     var10.damage(1000.0, var4);
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   @EventHandler
+   public void onPrime(ExplosionPrimeEvent var1) {
+      UUID var2 = var1.getEntity().getUniqueId();
+      if (this.ownExplosions.contains(var2) || this.fireballs.containsKey(var2) || this.skulls.containsKey(var2)) {
+         var1.setCancelled(true);
+      }
+   }
+
+   @EventHandler
+   public void onDeath(PlayerDeathEvent var1) {
+      Player var2 = var1.getEntity();
+      UUID var3 = var2.getUniqueId();
+      this.souls.remove(var3);
+      this.cds.remove(var3);
+      Player var4 = var2.getKiller();
+      if (var4 != null && var4 != var2) {
+         if (this.getLevel(var4) < this.i("max_level")) {
+            this.setLevel(var4, this.getLevel(var4) + 1);
+            var4.sendTitle("", c("&a+1 Level &7(" + this.getLevel(var4) + ")"), 10, 40, 10);
+            var4.playSound(var4.getLocation(), "entity.player.levelup", 1.0F, 1.0F);
+         } else {
+            var2.getWorld().dropItemNaturally(var2.getLocation(), this.levelItem());
+         }
+      }
+
+      if (this.b("lose_all_levels_on_death")) {
+         this.setLevel(var2, 0);
+      } else {
+         this.setLevel(var2, this.getLevel(var2) - 1);
+      }
+
+      if (this.isAngel(var2)) {
+         this.roles.put(var3, "demon");
+         this.refreshName(var2);
+         this.toNether.add(var3);
+      }
+   }
+
+   @EventHandler
+   public void onRespawn(PlayerRespawnEvent var1) {
+      Player var2 = var1.getPlayer();
+      if (this.toNether.remove(var2.getUniqueId())) {
+         Location var3 = this.demonSpawn;
+         if (var3 == null) {
+            World var4 = Bukkit.getWorld("world_nether");
+            if (var4 != null) {
+               var3 = new Location(var4, 0.0, 73.0, 0.0);
+            }
+         }
+
+         if (var3 != null) {
+            var1.setRespawnLocation(var3);
+         }
+
+         Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (var2.isOnline()) {
+               var2.sendTitle(c("&c&lYOU HAVE FALLEN"), c("&7You are now a &cDemon"), 10, 60, 20);
+               var2.playSound(var2.getLocation(), "entity.wither.spawn", 1.0F, 0.6F);
+            }
+         }, 2L);
+      }
+
+      this.cosmetics.rebuild(var2);
+   }
+
+   @EventHandler
+   public void onCraft(CraftItemEvent var1) {
+      if (var1.getRecipe().getResult().getType() == Material.MACE) {
+         if (this.maceCrafted) {
+            var1.setCancelled(true);
+         } else {
+            this.maceCrafted = true;
+            this.saveData();
+            final String var2 = var1.getWhoClicked().getName();
+            final String[] var3 = new String[]{
+               "&f&kMace Has Been Crafted",
+               "&fMace &f&kHas Been Crafted",
+               "&fMace Has &f&kBeen Crafted",
+               "&fMace Has Been &f&kCrafted",
+               "&fMace Has Been Crafted"
+            };
+            (new BukkitRunnable() {
+               int n = 0;
+
+               public void run() {
+                  if (this.n < var3.length) {
+                     for (Player var4 : Bukkit.getOnlinePlayers()) {
+                        var4.sendTitle(AngelsVsDemons.c(var3[this.n]), "", 0, 25, 5);
+                        var4.playSound(var4.getLocation(), "block.amethyst_block.resonate", 2.0F, 1.0F);
+                     }
+
+                     this.n++;
+                  } else {
+                     for (Player var2x : Bukkit.getOnlinePlayers()) {
+                        var2x.sendTitle(AngelsVsDemons.c("&fMace Has Been Crafted"), AngelsVsDemons.c("&bBy &c&l" + var2), 0, 60, 20);
+                        var2x.playSound(var2x.getLocation(), "block.beacon.deactivate", 1.0F, 1.6F);
+                     }
+
+                     this.cancel();
+                  }
+               }
+            }).runTaskTimer(this, 0L, 20L);
+         }
+      }
+   }
+
+   private void secondTick() {
+      for (Map var2 : this.cds.values()) {
+         var2.replaceAll((var0, var1) -> var1 - 1);
+         var2.values().removeIf(var0 -> var0 <= 0);
+      }
+
+      for (Player var5 : Bukkit.getOnlinePlayers()) {
+         int var3 = this.getLevel(var5);
+         if (this.isAngel(var5)) {
+            if (var3 >= this.i("level_passive2")) {
+               var5.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, this.i("healthboost") - 1));
+            }
+         } else {
+            var5.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 60, 0));
+            if (var3 >= this.i("level_passive2")) {
+               var5.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 60, this.i("strength") - 1));
+            }
+         }
+      }
+   }
+
+   private void actionbar(Player var1) {
+      if (this.cd(var1, "bar") <= 0) {
+         int var2 = this.getLevel(var1);
+         boolean var3 = this.b("use_pack");
+         String var4 = var3 ? "&f" + this.s("ico_divine") : "&f☀ ᴅɪᴠɪɴᴇ";
+         String var5 = var3 ? "&f" + this.s("ico_fury") : "&e⚡ ꜰᴜʀʏ";
+         String var6 = var3 ? "&f" + this.s("ico_fireball") : "&c\ud83d\udd25 ꜰɪʀᴇʙᴀʟʟ";
+         String var7 = var3 ? "&f" + this.s("ico_hellfire") : "&4\ud83d\udd25 ʜᴇʟʟꜰɪʀᴇ";
+         StringBuilder var8 = new StringBuilder();
+         if (this.isAngel(var1)) {
+            var8.append(this.s("angel_icon")).append(" &7Lv &f").append(var2);
+            if (var2 >= this.i("level_ability1")) {
+               var8.append(" &8| ").append(var4).append(" ").append(this.cdText(var1, "divine"));
+            }
+
+            if (var2 >= this.i("level_ability2")) {
+               var8.append(" &8| ").append(var5).append(" ").append(this.cdText(var1, "fury"));
+            }
+         } else {
+            var8.append(this.s("demon_icon")).append(" &7Lv &f").append(var2);
+            if (var2 >= this.i("level_ability1")) {
+               var8.append(" &8| ").append(var6).append(" ").append(this.cdText(var1, "fireball"));
+            }
+
+            if (var2 >= this.i("level_ability2")) {
+               var8.append(" &8| ").append(var7).append(" ").append(this.cdText(var1, "hellfire"));
+            }
+         }
+
+         Cosmetics.actionBar(var1, c(var8.toString()));
+      }
+   }
+
+   private void auras(Player var1) {
+      UUID var2 = var1.getUniqueId();
+      Location var3 = var1.getLocation();
+      Location var4 = this.lastPos.get(var2);
+      boolean var5 = var4 != null && var4.getWorld() == var3.getWorld() && var4.distanceSquared(var3) < 0.0064;
+      this.lastPos.put(var2, var3);
+      int var6 = (this.spin.getOrDefault(var2, 0) + 20) % 360;
+      this.spin.put(var2, var6);
+      double var7 = Math.toRadians(var6);
+      if (this.isAngel(var1)) {
+         if (!this.b("use_pack")) {
+            if (this.b("cool_particles")) {
+               if (var5) {
+                  ring(var3.clone().add(0.0, 2.25, 0.0), 0.35, 14, 255, 215, 90, 0.8F);
+               }
+            } else {
+               var1.getWorld()
+                  .spawnParticle(Particle.END_ROD, var3.clone().add(0.6 * Math.cos(var7), 1.6, 0.6 * Math.sin(var7)), 1, 0.0, 0.0, 0.0, 0.0, null, false);
+               var1.getWorld()
+                  .spawnParticle(Particle.END_ROD, var3.clone().add(-0.6 * Math.cos(var7), 1.6, -0.6 * Math.sin(var7)), 1, 0.0, 0.0, 0.0, 0.0, null, false);
+            }
+         }
+
+         if (this.cd(var1, "furyon") > 0) {
+            ring(var3.clone().add(0.0, 0.2 + 1.6 * (var6 / 360.0), 0.0), 1.1, 18, 255, 255, 255, 1.0F);
+            var1.getWorld().spawnParticle(Particle.END_ROD, var3.clone().add(0.0, 1.0, 0.0), 2, 0.6, 0.8, 0.6, 0.0, null, true);
+         }
+      } else if (!this.b("use_pack")) {
+         if (this.b("cool_particles")) {
+            if (var5) {
+               crown(var3.clone().add(0.0, 1.85, 0.0));
+            }
+         } else {
+            var1.getWorld()
+               .spawnParticle(Particle.FLAME, var3.clone().add(0.6 * Math.cos(var7), 1.6, 0.6 * Math.sin(var7)), 1, 0.0, 0.0, 0.0, 0.0, null, false);
+            var1.getWorld()
+               .spawnParticle(Particle.FLAME, var3.clone().add(-0.6 * Math.cos(var7), 1.6, -0.6 * Math.sin(var7)), 1, 0.0, 0.0, 0.0, 0.0, null, false);
+         }
+      }
+   }
+
+   private void registerRecipes() {
+      NamespacedKey var1 = new NamespacedKey(this, "angelic_blade");
+      NamespacedKey var2 = new NamespacedKey(this, "demonic_blade");
+      NamespacedKey var3 = new NamespacedKey(this, "rebirth");
+      Bukkit.removeRecipe(var1);
+      Bukkit.removeRecipe(var2);
+      Bukkit.removeRecipe(var3);
+      ShapedRecipe var4 = new ShapedRecipe(var1, this.blade(true));
+      var4.shape(new String[]{"PHP", "HWH", "PHP"});
+      var4.setIngredient('W', Material.NETHERITE_SWORD);
+      var4.setIngredient('P', Material.POWDER_SNOW_BUCKET);
+      var4.setIngredient('H', Material.HEAVY_CORE);
+      Bukkit.addRecipe(var4);
+      ShapedRecipe var5 = new ShapedRecipe(var2, this.blade(false));
+      var5.shape(new String[]{"NTN", "SWS", "NTN"});
+      var5.setIngredient('W', Material.NETHERITE_SWORD);
+      var5.setIngredient('T', Material.ENCHANTED_GOLDEN_APPLE);
+      var5.setIngredient('S', Material.NETHER_STAR);
+      var5.setIngredient('N', Material.NETHERITE_INGOT);
+      Bukkit.addRecipe(var5);
+      ShapedRecipe var6 = new ShapedRecipe(var3, this.rebirthItem());
+      var6.shape(new String[]{"DDD", "DGD", "DDD"});
+      var6.setIngredient('D', Material.DIAMOND);
+      var6.setIngredient('G', Material.GHAST_TEAR);
+      Bukkit.addRecipe(var6);
+   }
+
+   public boolean onCommand(CommandSender var1, Command var2, String var3, String[] var4) {
+      String var5 = var2.getName().toLowerCase(Locale.ROOT);
+      Player var6 = var1 instanceof Player var7 ? var7 : null;
+      switch (var5) {
+         case "ability1":
+            if (var6 != null) {
+               this.ability1(var6);
+            }
+            break;
+         case "ability2":
+            if (var6 != null) {
+               this.ability2(var6);
+            }
+            break;
+         case "controls":
+            if (var6 == null) {
+               return true;
+            }
+
+            if (this.controls.remove(var6.getUniqueId())) {
+               var6.sendMessage(c("&cOffhand controls &7disabled"));
+            } else {
+               this.controls.add(var6.getUniqueId());
+               var6.sendMessage(c("&aOffhand controls &7enabled: &fF &7= ability 1, &fShift+F &7= ability 2"));
+            }
+            break;
+         case "levelinfo":
+            if (var6 == null) {
+               return true;
+            }
+
+            int var18 = this.getLevel(var6);
+            if (this.isAngel(var6)) {
+               for (String var11 : List.of(
+                  "&fʏᴏᴜ ᴀʀᴇ ᴀɴ ᴀɴɢᴇʟ",
+                  "&6Your current level: " + var18,
+                  "&7------------------------------",
+                  "&aLevel " + this.i("level_passive1") + ": &dNo Fall Damage",
+                  "&aLevel " + this.i("level_ability1") + ": &fDivine Light",
+                  "&aLevel " + this.i("level_ability2") + ": &fAngel Fury",
+                  "&aLevel " + this.i("level_passive2") + ": &dHealth Boost " + this.i("healthboost")
+               )) {
+                  var6.sendMessage(c(var11));
+               }
+            } else {
+               for (String var23 : List.of(
+                  "&cʏᴏᴜ ᴀʀᴇ ᴀ ᴅᴇᴍᴏɴ",
+                  "&6Your current level: " + var18,
+                  "&7------------------------------",
+                  "&aLevel " + this.i("level_passive1") + ": &cNo Fire Damage",
+                  "&aLevel " + this.i("level_ability1") + ": &cFireball",
+                  "&aLevel " + this.i("level_ability2") + ": &cHellfire",
+                  "&aLevel " + this.i("level_passive2") + ": &cStrength " + this.i("strength")
+               )) {
+                  var6.sendMessage(c(var23));
+               }
+            }
+            break;
+         case "level":
+            if (var4.length < 1) {
+               var1.sendMessage(c("&cUsage: /level <player> [number]"));
+               return true;
+            }
+
+            Player var17 = Bukkit.getPlayer(var4[0]);
+            if (var17 == null) {
+               var1.sendMessage(c("&cPlayer not found"));
+               return true;
+            }
+
+            if (var4.length >= 2) {
+               if (!var1.hasPermission("avd.admin")) {
+                  var1.sendMessage(c("&cYou don't have permission to set levels"));
+                  return true;
+               }
+
+               try {
+                  this.setLevel(var17, Integer.parseInt(var4[1]));
+               } catch (NumberFormatException var12) {
+                  var1.sendMessage(c("&cThat is not a number"));
+                  return true;
+               }
+
+               var1.sendMessage(c("&a" + var17.getName() + "'s level is now " + this.getLevel(var17)));
+               var17.sendMessage(c("&fYour level is now &a" + this.getLevel(var17)));
+            } else {
+               var1.sendMessage(c("&f" + var17.getName() + " is level &b" + this.getLevel(var17)));
+            }
+            break;
+         case "settype":
+            if (var4.length < 2) {
+               var1.sendMessage(c("&cUsage: /settype <player> <angel|demon>"));
+               return true;
+            }
+
+            Player var16 = Bukkit.getPlayer(var4[0]);
+            String var20 = var4[1].toLowerCase(Locale.ROOT);
+            if (var16 == null) {
+               var1.sendMessage(c("&cPlayer not found"));
+               return true;
+            }
+
+            if (!var20.equals("angel") && !var20.equals("demon")) {
+               var1.sendMessage(c("&cUse angel or demon"));
+               return true;
+            }
+
+            this.setRole(var16, var20);
+            var1.sendMessage(c("&aRole set"));
+            var16.sendMessage(c("&fYou are now &e" + var20));
+            break;
+         case "select":
+            if (var6 == null || var4.length < 1) {
+               return true;
+            }
+
+            String var15 = var4[0].toLowerCase(Locale.ROOT);
+            if (!var15.equals("angel") && !var15.equals("demon")) {
+               var6.sendMessage(c("&cUse angel or demon"));
+               return true;
+            }
+
+            this.setRole(var6, var15);
+            var6.sendMessage(c("&aYou chose &e" + var15));
+            break;
+         case "cooldown":
+            Player var14 = var4.length >= 1 ? Bukkit.getPlayer(var4[0]) : var6;
+            if (var14 == null) {
+               var1.sendMessage(c("&cPlayer not found"));
+               return true;
+            }
+
+            this.cds.remove(var14.getUniqueId());
+            var1.sendMessage(c("&aCooldowns reset for " + var14.getName()));
+            break;
+         case "trust":
+         case "untrust":
+            if (var6 == null || var4.length < 1) {
+               return true;
+            }
+
+            Player var13 = Bukkit.getPlayer(var4[0]);
+            if (var13 == null) {
+               var6.sendMessage(c("&cPlayer not found"));
+               return true;
+            }
+
+            Set var19 = this.trust.computeIfAbsent(var6.getUniqueId(), var0 -> new HashSet<>());
+            if (var5.equals("trust")) {
+               if (var13 == var6) {
+                  var6.sendMessage(c("&cYou can't trust yourself"));
+                  return true;
+               }
+
+               var19.add(var13.getUniqueId());
+               var6.sendMessage(c("&aYou now trust &f" + var13.getName() + "&a - your abilities won't hurt them"));
+               var13.sendMessage(c("&f" + var6.getName() + " &atrusts you now"));
+            } else {
+               var19.remove(var13.getUniqueId());
+               var6.sendMessage(c("&cYou no longer trust &f" + var13.getName()));
+            }
+            break;
+         case "weapons":
+            if (var6 == null) {
+               return true;
+            }
+
+            var6.getInventory().addItem(new ItemStack[]{this.blade(true), this.blade(false), this.rebirthItem()});
+            var6.sendMessage(c("&aGave the Angelic Blade, Demonic Blade and Rebirth item"));
+            break;
+         case "levelitem":
+            if (var6 != null) {
+               var6.getInventory().addItem(new ItemStack[]{this.levelItem()});
+            }
+            break;
+         case "pvp":
+            if (var4.length < 1) {
+               return true;
+            }
+
+            if (var4[0].equalsIgnoreCase("on")) {
+               this.pvp = true;
+               Bukkit.broadcastMessage(c("&cPvP &fis now &aON"));
+            } else if (var4[0].equalsIgnoreCase("off")) {
+               this.pvp = false;
+               Bukkit.broadcastMessage(c("&cPvP &fis now &cOFF"));
+            }
+            break;
+         case "demonspawn":
+            if (var6 == null) {
+               return true;
+            }
+
+            this.demonSpawn = var6.getLocation();
+            this.saveData();
+            var6.sendMessage(c("&aDemon respawn point set here"));
+            break;
+         case "avdreload":
+            this.reloadConfig();
+            this.cfg = this.getConfig();
+            this.registerRecipes();
+
+            for (Player var10 : Bukkit.getOnlinePlayers()) {
+               this.refreshName(var10);
+               this.cosmetics.rebuild(var10);
+            }
+
+            var1.sendMessage(c("&aAngels vs Demons config reloaded"));
+            break;
+         default:
+            return false;
+      }
+
+      return true;
+   }
+
+   public List<String> onTabComplete(CommandSender var1, Command var2, String var3, String[] var4) {
+      String var5 = var2.getName().toLowerCase(Locale.ROOT);
+      ArrayList var6 = new ArrayList();
+      if ((!var5.equals("settype") || var4.length != 2) && (!var5.equals("select") || var4.length != 1)) {
+         if (var5.equals("pvp") && var4.length == 1) {
+            var6.addAll(List.of("on", "off"));
+         } else if (var4.length == 1
+            && (var5.equals("level") || var5.equals("settype") || var5.equals("cooldown") || var5.equals("trust") || var5.equals("untrust"))) {
+            for (Player var8 : Bukkit.getOnlinePlayers()) {
+               var6.add(var8.getName());
+            }
+         }
+      } else {
+         var6.addAll(List.of("angel", "demon"));
+      }
+
+      String var9 = var4.length == 0 ? "" : var4[var4.length - 1].toLowerCase(Locale.ROOT);
+      var6.removeIf(var1x -> !var1x.toLowerCase(Locale.ROOT).startsWith(var9));
+      return var6;
+   }
+}

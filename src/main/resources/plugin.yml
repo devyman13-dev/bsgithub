@@ -1,0 +1,58 @@
+name: AngelsVsDemons
+version: '2.0.4'
+main: com.doomwen.avd.AngelsVsDemons
+api-version: '1.21'
+description: Angels vs Demons SMP - roles, levels, abilities, blades and resource-pack cosmetics
+author: Doomwen
+commands:
+  ability1:
+    description: Use your first ability
+  ability2:
+    description: Use your second ability
+  controls:
+    description: Toggle offhand-key ability controls
+  levelinfo:
+    description: Show your role and level perks
+  level:
+    description: Show or set a player's level
+    usage: /level <player> [number]
+    aliases: [setlevel]
+  settype:
+    description: Set a player's role
+    usage: /settype <player> <angel|demon>
+    aliases: [setrole]
+    permission: avd.admin
+  select:
+    description: Choose your own role
+    usage: /select <angel|demon>
+    permission: avd.admin
+  cooldown:
+    description: Reset cooldowns
+    usage: /cooldown [player]
+    permission: avd.admin
+  trust:
+    description: Your abilities will not hurt this player
+    usage: /trust <player>
+  untrust:
+    description: Stop trusting a player
+    usage: /untrust <player>
+  weapons:
+    description: Get both blades and a Rebirth item
+    permission: avd.admin
+  levelitem:
+    description: Get an Extra Level item
+    permission: avd.admin
+  pvp:
+    description: Turn PvP on or off
+    usage: /pvp <on|off>
+    permission: avd.admin
+  demonspawn:
+    description: Set where fallen angels respawn as demons
+    permission: avd.admin
+  avdreload:
+    description: Reload the AngelsVsDemons config
+    permission: avd.admin
+permissions:
+  avd.admin:
+    description: Admin commands
+    default: op
