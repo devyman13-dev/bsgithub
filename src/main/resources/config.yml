@@ -30,19 +30,19 @@ glyph_fire: ""
 wings: true
 # true = wings always sit straight behind where you are facing
 # false = wings follow your body (vanilla body turning) and swing/bank when you turn
-wings_follow_view: true
+wings_follow_view: false
 # true = wings beat when falling/flying/using abilities and flap now and then (idle_flap)
 # false = wings stay still
 wings_flap: false
 hide_wings_with_elytra: true
 # hide your own halo/horns from yourself so they don't show in first person (others still see them)
-hide_own_head_piece: true
+hide_own_head_piece: false
 halo_scale: 0.45
 horns_scale: 0.6
 wing_scale: 0.7
 # client-side smoothing in ticks (1 = tightest, 2 = softer)
-deco_smoothing: 1
-wing_particles: true
+deco_smoothing: 3
+wing_particles: false
 # every so often the wings give a few flaps on their own while idle
 idle_flap: true
 # seconds between idle flaps (random time in this range): 300-600 = every 5-10 minutes
@@ -69,6 +69,8 @@ fury_strike_damage: 1
 blade_cooldown: 60
 blade_statue_time: 3
 blade_flash_hits: 10
+# damage multiplier on a player turned into a statue (0.8 = takes 20% less, 0.2 = takes only 20%)
+statue_damage_multiplier: 0.8
 
 # ---- demon ----
 strength: 2

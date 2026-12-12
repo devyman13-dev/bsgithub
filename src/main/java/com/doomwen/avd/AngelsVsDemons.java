@@ -903,6 +903,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          if (this.cd(var2, "furyon") > 0) {
             var1.setDamage(var1.getDamage() * (1.0 - this.d("fury_reduction")));
          }
+
+         if (this.cd(var2, "frozen") > 0) {
+            var1.setDamage(var1.getDamage() * this.cfg.getDouble("statue_damage_multiplier", 0.8));
+         }
       }
 
       if (var1 instanceof EntityDamageByEntityEvent var9 && var9.getDamager() instanceof Player var10) {
