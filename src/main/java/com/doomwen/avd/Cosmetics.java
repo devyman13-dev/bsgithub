@@ -29,6 +29,8 @@ import org.joml.Vector3f;
 final class Cosmetics {
    private final AngelsVsDemons pl;
    private long t = 0L;
+   private static long poseTick = 0L;
+   private static int poseInterval = 1;
    private boolean wingsFlap = false;
    private boolean wingsFollow = true;
    private final Map<UUID, Cosmetics.S> st = new HashMap<>();
@@ -47,6 +49,9 @@ final class Cosmetics {
 
          public void run() {
             Cosmetics.this.t++;
+            Cosmetics.poseTick = Cosmetics.this.t;
+            int var5 = Cosmetics.this.pl.cfg.getInt("cosmetics_update_interval", 0);
+            Cosmetics.poseInterval = var5 > 0 ? Math.min(var5, 4) : Math.max(1, Math.min(3, Cosmetics.this.pl.cfg.getInt("deco_smoothing", 1)));
             Cosmetics.this.wingsFlap = Cosmetics.this.pl.cfg.getBoolean("wings_flap", false);
             Cosmetics.this.wingsFollow = Cosmetics.this.pl.cfg.getBoolean("wings_follow_view", true);
 
@@ -254,6 +259,10 @@ final class Cosmetics {
    }
 
    private static void pose(ItemDisplay var0, double[] var1, double[] var2, double[] var3, double[] var4, double var5, double[] var7) {
+      if (poseInterval > 1 && poseTick % (long)poseInterval != 0L) {
+         return;
+      }
+
       double[] var8 = qrot(var4, new double[]{var5 * var7[0], var5 * var7[1], var5 * var7[2]});
       double[] var9 = qrot(var1, new double[]{var3[0] - var2[0] - var8[0], var3[1] - var2[1] - var8[1], var3[2] - var2[2] - var8[2]});
       double[] var10 = qmul(var1, var4);

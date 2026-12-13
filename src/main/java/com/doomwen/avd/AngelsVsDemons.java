@@ -479,7 +479,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    static void dust(Location var0, int var1, int var2, int var3, float var4) {
       if (var0.getWorld() != null) {
-         var0.getWorld().spawnParticle(Particle.DUST, var0, 1, 0.0, 0.0, 0.0, 0.0, new DustOptions(Color.fromRGB(var1, var2, var3), var4), true);
+         var0.getWorld().spawnParticle(Particle.DUST, var0, 1, 0.0, 0.0, 0.0, 0.0, new DustOptions(Color.fromRGB(var1, var2, var3), var4), false);
       }
    }
 
@@ -509,7 +509,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             double var9 = Math.toRadians(var4 * 137.5);
             var0.getWorld()
                .spawnParticle(
-                  Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 1, 0.0, 0.0, 0.0, 0.01, null, true
+                  Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 1, 0.0, 0.0, 0.0, 0.01, null, false
                );
          }
 
@@ -519,7 +519,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             double var13 = Math.PI * 2 * var12 / var11;
             var0.getWorld()
                .spawnParticle(
-                  Particle.FLAME, var0.clone().add(var1 * Math.cos(var13), 0.1, var1 * Math.sin(var13)), 1, 0.0, 0.0, 0.0, 0.01, null, true
+                  Particle.FLAME, var0.clone().add(var1 * Math.cos(var13), 0.1, var1 * Math.sin(var13)), 1, 0.0, 0.0, 0.0, 0.01, null, false
                );
          }
       }
@@ -1223,7 +1223,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
          if (this.cd(var1, "furyon") > 0) {
             ring(var3.clone().add(0.0, 0.2 + 1.6 * (var6 / 360.0), 0.0), 1.1, 18, 255, 255, 255, 1.0F);
-            var1.getWorld().spawnParticle(Particle.END_ROD, var3.clone().add(0.0, 1.0, 0.0), 2, 0.6, 0.8, 0.6, 0.0, null, true);
+            var1.getWorld().spawnParticle(Particle.END_ROD, var3.clone().add(0.0, 1.0, 0.0), 2, 0.6, 0.8, 0.6, 0.0, null, false);
          }
       } else if (!this.b("use_pack")) {
          if (this.b("cool_particles")) {
