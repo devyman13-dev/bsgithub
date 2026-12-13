@@ -652,52 +652,79 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          .runTaskTimer(this, 0L, 1L);
    }
 
-   private void lightBurst(Location var1, final double var9) {
-      final org.bukkit.entity.BlockDisplay var2 = this.spawnGlow(
-         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-0.3F, 0.7F, -0.3F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.6F, 0.6F, 0.6F)
-      );
-      final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
-         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(0.3F, 0.7F, -0.3F), new org.joml.Quaternionf(), new org.joml.Vector3f(-0.6F, 0.6F, 0.6F)
-      );
+   private void lightBurst(Location var1, final double var2) {
+      final java.util.List<org.bukkit.entity.BlockDisplay> var3 = new java.util.ArrayList<>();
+      final java.util.List<org.bukkit.util.Transformation> var4 = new java.util.ArrayList<>();
+      final java.util.List<org.bukkit.util.Transformation> var5 = new java.util.ArrayList<>();
+      java.util.Random var6 = new java.util.Random();
+
+      for (int var7 = 0; var7 < 28; var7++) {
+         double var8 = var6.nextGaussian();
+         double var10 = var6.nextGaussian();
+         double var12 = var6.nextGaussian();
+         double var14 = Math.max(0.0001, Math.sqrt(var8 * var8 + var10 * var10 + var12 * var12));
+         double var16 = Math.cbrt(var6.nextDouble()) * var2 * 0.4;
+         float var18 = (float)(var8 / var14 * var16);
+         float var19 = (float)(var10 / var14 * var16 + 1.0);
+         float var20 = (float)(var12 / var14 * var16);
+         float var21 = (float)(var2 * (0.35 + var6.nextDouble() * 0.3));
+         org.joml.Quaternionf var22 = new org.joml.Quaternionf()
+            .rotateXYZ((float)(var6.nextDouble() * Math.PI * 2.0), (float)(var6.nextDouble() * Math.PI * 2.0), (float)(var6.nextDouble() * Math.PI * 2.0));
+         org.joml.Vector3f var23 = new org.joml.Vector3f(-var21 / 2.0F, -var21 / 2.0F, -0.015F).rotate(var22).add(var18, var19, var20);
+         var4.add(
+            new org.bukkit.util.Transformation(var23, new org.joml.Quaternionf(var22), new org.joml.Vector3f(var21, var21, 0.03F), new org.joml.Quaternionf())
+         );
+         var5.add(
+            new org.bukkit.util.Transformation(
+               new org.joml.Vector3f(var18, var19, var20),
+               new org.joml.Quaternionf(var22),
+               new org.joml.Vector3f(0.01F, 0.01F, 0.01F),
+               new org.joml.Quaternionf()
+            )
+         );
+         var3.add(
+            this.spawnGlow(
+               var1,
+               Material.WHITE_CONCRETE,
+               new org.joml.Vector3f(var18, var19, var20),
+               new org.joml.Quaternionf(var22),
+               new org.joml.Vector3f(0.01F, 0.01F, 0.01F)
+            )
+         );
+      }
+
       (new BukkitRunnable() {
             int n = 0;
 
             public void run() {
-               if (!var2.isValid()) {
-                  var3.remove();
-                  this.cancel();
-               } else {
-                  if (this.n == 1) {
-                     var2.setInterpolationDelay(0);
-                     var2.setInterpolationDuration(8);
-                     var2.setTransformation(
+               if (this.n == 1 || this.n == 9) {
+                  List<org.bukkit.util.Transformation> var1x = this.n == 1 ? var4 : var5;
+
+                  for (int var2x = 0; var2x < var3.size(); var2x++) {
+                     org.bukkit.entity.BlockDisplay var3x = var3.get(var2x);
+                     var3x.setInterpolationDelay(0);
+                     var3x.setInterpolationDuration(this.n == 1 ? 5 : 8);
+                     org.bukkit.util.Transformation var4x = var1x.get(var2x);
+                     var3x.setTransformation(
                         new org.bukkit.util.Transformation(
-                           new org.joml.Vector3f((float)(-var9 / 2.0), (float)(1.0 - var9 / 2.0), (float)(-var9 / 2.0)),
-                           new org.joml.Quaternionf(),
-                           new org.joml.Vector3f((float)var9, (float)var9, (float)var9),
-                           new org.joml.Quaternionf()
-                        )
-                     );
-                     var3.setInterpolationDelay(0);
-                     var3.setInterpolationDuration(8);
-                     var3.setTransformation(
-                        new org.bukkit.util.Transformation(
-                           new org.joml.Vector3f((float)(var9 / 2.0), (float)(1.0 - var9 / 2.0), (float)(-var9 / 2.0)),
-                           new org.joml.Quaternionf(),
-                           new org.joml.Vector3f((float)(-var9), (float)var9, (float)var9),
+                           new org.joml.Vector3f(var4x.getTranslation()),
+                           new org.joml.Quaternionf(var4x.getLeftRotation()),
+                           new org.joml.Vector3f(var4x.getScale()),
                            new org.joml.Quaternionf()
                         )
                      );
                   }
-
-                  if (this.n >= 14) {
-                     var2.remove();
-                     var3.remove();
-                     this.cancel();
-                  }
-
-                  this.n++;
                }
+
+               if (this.n >= 20) {
+                  for (org.bukkit.entity.BlockDisplay var5x : var3) {
+                     var5x.remove();
+                  }
+
+                  this.cancel();
+               }
+
+               this.n++;
             }
          })
          .runTaskTimer(this, 0L, 1L);
@@ -1256,7 +1283,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   if (var9 instanceof Player) {
                      this.trueDamage(var10, this.d("skull_damage"), var4);
                   } else {
-                     var10.damage(1000.0, var4);
+                     var10.damage(this.cfg.getDouble("skull_mob_damage", 6.0), var4);
                   }
                }
             }

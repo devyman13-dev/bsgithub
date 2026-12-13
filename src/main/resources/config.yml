@@ -109,6 +109,8 @@ skull_cooldown: 60
 skull_count: 3
 skull_speed: 1.5
 skull_damage: 2
+# damage each skull does to mobs (used to be an instant kill). 6 = 3 hearts
+skull_mob_damage: 6
 skull_radius: 3
 max_souls: 20
 # each soul fades after this many seconds
