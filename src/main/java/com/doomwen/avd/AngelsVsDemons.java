@@ -373,6 +373,14 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
+   boolean wrongBlade(Player var1, ItemStack var2) {
+      if (this.isAngelBlade(var2) && !this.isAngel(var1)) {
+         return true;
+      } else {
+         return this.isDemonBlade(var2) && this.isAngel(var1);
+      }
+   }
+
    boolean isAngelBlade(ItemStack var1) {
       return var1 != null && var1.getType() == Material.NETHERITE_SWORD && nameOf(var1).contains("Angelic Blade");
    }
@@ -839,6 +847,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          }
       } else {
          var1.setCancelled(true);
+         if (this.wrongBlade(var2, var3)) {
+            this.notify(var2, "&c\u2716 &7This weapon rejects you");
+            return;
+         }
+
          if (var2.isSneaking()) {
             this.bladeSecondary(var2);
          } else {
@@ -913,6 +926,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          Entity var11 = var1.getEntity();
          if (this.cd(var10, "frozen") > 0) {
             var1.setCancelled(true);
+         } else if (this.wrongBlade(var10, var10.getInventory().getItemInMainHand())) {
+            var1.setCancelled(true);
+            this.notify(var10, "&c\u2716 &7This weapon rejects you");
          } else {
             if (var11 instanceof Player) {
                if (!this.pvp) {
