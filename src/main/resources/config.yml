@@ -95,10 +95,14 @@ hellfire_damage: 0.5
 hellfire_particles: 400
 # orange glass shards that form a ball for hellfire (0 = off, more = denser)
 hellfire_plates: 40
+# true = the demon who casts hellfire cannot see the shards (keeps their screen clear). false = everyone sees them
+hellfire_hide_from_caster: false
 # white burst that fills the area around the angel for Divine Light (the blinding move)
 divine_burst: true
 # tall white pillar of light for Angel Fury
 fury_pillar: true
+# pillar of light also appears on the enemy every time Angel Fury lands its strike (see fury_strike_every)
+fury_strike_pillar: true
 # show the fire screen overlay to the demon who cast hellfire
 hellfire_caster_overlay: false
 skull_cooldown: 60

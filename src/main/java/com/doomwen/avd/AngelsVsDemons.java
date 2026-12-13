@@ -605,11 +605,15 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
          var1, Material.WHITE_CONCRETE, new org.joml.Vector3f(-var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(var2, 60.0F, var2)
       );
+      final org.bukkit.entity.BlockDisplay var4 = this.spawnGlow(
+         var1, Material.WHITE_CONCRETE, new org.joml.Vector3f(var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(-var2, 60.0F, var2)
+      );
       (new BukkitRunnable() {
             int n = 0;
 
             public void run() {
                if (!var3.isValid()) {
+                  var4.remove();
                   this.cancel();
                } else {
                   if (this.n == 6) {
@@ -623,10 +627,21 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                            new org.joml.Quaternionf()
                         )
                      );
+                     var4.setInterpolationDelay(0);
+                     var4.setInterpolationDuration(10);
+                     var4.setTransformation(
+                        new org.bukkit.util.Transformation(
+                           new org.joml.Vector3f(0.02F, -2.0F, -0.02F),
+                           new org.joml.Quaternionf(),
+                           new org.joml.Vector3f(-0.04F, 60.0F, 0.04F),
+                           new org.joml.Quaternionf()
+                        )
+                     );
                   }
 
                   if (this.n >= 18) {
                      var3.remove();
+                     var4.remove();
                      this.cancel();
                   }
 
@@ -641,11 +656,15 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       final org.bukkit.entity.BlockDisplay var2 = this.spawnGlow(
          var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-0.3F, 0.7F, -0.3F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.6F, 0.6F, 0.6F)
       );
+      final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
+         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(0.3F, 0.7F, -0.3F), new org.joml.Quaternionf(), new org.joml.Vector3f(-0.6F, 0.6F, 0.6F)
+      );
       (new BukkitRunnable() {
             int n = 0;
 
             public void run() {
                if (!var2.isValid()) {
+                  var3.remove();
                   this.cancel();
                } else {
                   if (this.n == 1) {
@@ -659,10 +678,21 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                            new org.joml.Quaternionf()
                         )
                      );
+                     var3.setInterpolationDelay(0);
+                     var3.setInterpolationDuration(8);
+                     var3.setTransformation(
+                        new org.bukkit.util.Transformation(
+                           new org.joml.Vector3f((float)(var9 / 2.0), (float)(1.0 - var9 / 2.0), (float)(-var9 / 2.0)),
+                           new org.joml.Quaternionf(),
+                           new org.joml.Vector3f((float)(-var9), (float)var9, (float)var9),
+                           new org.joml.Quaternionf()
+                        )
+                     );
                   }
 
                   if (this.n >= 14) {
                      var2.remove();
+                     var3.remove();
                      this.cancel();
                   }
 
@@ -694,7 +724,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             org.bukkit.entity.BlockDisplay var21 = this.spawnGlow(
                var1, Material.ORANGE_STAINED_GLASS, var20, var19, new org.joml.Vector3f(var18, var18, 0.02F)
             );
-            if (var3 != null && var3.isOnline()) {
+            if (var3 != null && var3.isOnline() && this.cfg.getBoolean("hellfire_hide_from_caster", false)) {
                var3.hideEntity(this, var21);
             }
 
@@ -1158,6 +1188,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                if (var7 >= this.i("fury_strike_every")) {
                   var7 = 0;
                   var11.getWorld().strikeLightningEffect(var11.getLocation());
+                  if (this.cfg.getBoolean("fury_strike_pillar", true)) {
+                     this.lightPillar(var11.getLocation());
+                  }
                   var1.setDamage(var1.getDamage() + this.d("fury_strike_damage"));
                }
 
