@@ -78,6 +78,39 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private boolean pvp = true;
    private final Map<UUID, Map<String, Integer>> cds = new HashMap<>();
    private final Map<UUID, Integer> souls = new HashMap<>();
+   private final Map<UUID, java.util.ArrayDeque<Long>> soulTimes = new HashMap<>();
+
+   int soulCount(UUID var1) {
+      java.util.ArrayDeque<Long> var2 = this.soulTimes.get(var1);
+      if (var2 == null) {
+         return 0;
+      } else {
+         long var3 = System.currentTimeMillis();
+         long var5 = Math.max(1, this.cfg.getInt("soul_duration", 4)) * 1000L;
+
+         while (!var2.isEmpty() && var3 - var2.peekFirst() >= var5) {
+            var2.pollFirst();
+         }
+
+         this.souls.put(var1, var2.size());
+         return var2.size();
+      }
+   }
+
+   void addSoul(UUID var1) {
+      this.soulCount(var1);
+      java.util.ArrayDeque<Long> var2 = this.soulTimes.computeIfAbsent(var1, var0 -> new java.util.ArrayDeque<>());
+      if (var2.size() < this.i("max_souls")) {
+         var2.addLast(System.currentTimeMillis());
+      }
+
+      this.souls.put(var1, var2.size());
+   }
+
+   void clearSouls(UUID var1) {
+      this.soulTimes.remove(var1);
+      this.souls.put(var1, 0);
+   }
    private final Map<UUID, Integer> furyHits = new HashMap<>();
    private final Map<UUID, Integer> bladeHits = new HashMap<>();
    private final Set<UUID> toNether = new HashSet<>();
@@ -441,7 +474,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          : named(
             Material.NETHERITE_SWORD,
             "&c&lDemonic Blade",
-            List.of("&6ᴀʙɪʟɪᴛʏ", "&b(Offhand) &7Shoot 3 wither skulls", "&b(Shift + Offhand) &7Spend souls to heal", "&7Every hit gives you a soul")
+            List.of("&6ᴀʙɪʟɪᴛʏ", "&b(Offhand) &7Shoot 3 wither skulls", "&b(Shift + Offhand) &7Spend souls to heal", "&7Every hit or mob kill gives you a soul", "&7Souls fade after a few seconds")
          );
       ItemMeta var3 = var2.getItemMeta();
       if (var3 != null) {
@@ -574,6 +607,35 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
          }
 
+         final Player caster = var1;
+         final int ballTicks = Math.max(1, this.cfg.getInt("divine_ball_duration", 40));
+         final int ballPoints = Math.max(8, this.cfg.getInt("divine_ball_particles", 40));
+         (new BukkitRunnable() {
+            int n = 0;
+
+            public void run() {
+               if (this.n >= ballTicks || !caster.isOnline() || caster.isDead()) {
+                  this.cancel();
+               } else {
+                  Location center = caster.getLocation().add(0.0, 2.8 + 0.08 * Math.sin(this.n * 0.3), 0.0);
+                  double radius = 0.6 * Math.min(1.0, (this.n + 1) / 6.0);
+
+                  for (int i = 0; i < ballPoints; i++) {
+                     double y = 1.0 - 2.0 * (i + 0.5) / ballPoints;
+                     double ringR = Math.sqrt(1.0 - y * y);
+                     double angle = Math.toRadians(i * 137.5 + this.n * 12);
+                     AngelsVsDemons.dust(center.clone().add(radius * ringR * Math.cos(angle), radius * y, radius * ringR * Math.sin(angle)), 255, 255, 215, 1.6F);
+                  }
+
+                  AngelsVsDemons.dust(center, 255, 255, 255, 4.0F);
+                  if (center.getWorld() != null) {
+                     center.getWorld().spawnParticle(Particle.END_ROD, center, 2, 0.15, 0.15, 0.15, 0.0, null, false);
+                  }
+
+                  this.n++;
+               }
+            }
+         }).runTaskTimer(this, 0L, 1L);
          (new BukkitRunnable() {
             int k = 1;
 
@@ -745,7 +807,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    private void bladeSecondary(Player var1) {
       if (!this.isAngel(var1)) {
-         int var2 = this.souls.getOrDefault(var1.getUniqueId(), 0);
+         int var2 = this.soulCount(var1.getUniqueId());
          if (var2 <= 0) {
             this.notify(var1, "&5☠ You have no souls");
          } else {
@@ -759,7 +821,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
 
             var1.setHealth(Math.min(var5, var1.getHealth() + var3));
-            this.souls.put(var1.getUniqueId(), 0);
+            this.clearSouls(var1.getUniqueId());
             this.sfx(var1.getLocation(), "entity.wither.ambient", 1.5F, 1.5F);
             var1.getWorld().spawnParticle(Particle.HEART, var1.getLocation().add(0.0, 1.0, 0.0), 12, 0.5, 0.5, 0.5, 0.0, null, true);
             this.notify(var1, "&5☠ Souls consumed &7(+" + var3 + " hearts)");
@@ -982,12 +1044,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
 
             if (!this.isAngel(var10) && this.isDemonBlade(var6)) {
-               int var13 = this.souls.getOrDefault(var5, 0);
-               if (var13 < this.i("max_souls")) {
-                  var13++;
-               }
-
-               this.souls.put(var5, var13);
+               this.addSoul(var5);
+               int var13 = this.soulCount(var5);
                this.notify(var10, "&5☠ Souls &f" + var13 + "&7/" + this.i("max_souls"));
             }
          }
@@ -1047,10 +1105,28 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    @EventHandler
+   public void onMobKill(org.bukkit.event.entity.EntityDeathEvent var1) {
+      if (!(var1.getEntity() instanceof Player)) {
+         Player var2 = var1.getEntity().getKiller();
+         if (var2 != null && !this.isAngel(var2) && this.isDemonBlade(var2.getInventory().getItemInMainHand())) {
+            int var3 = Math.max(0, this.cfg.getInt("soul_per_mob_kill", 1));
+            if (var3 > 0) {
+               for (int var4 = 0; var4 < var3; var4++) {
+                  this.addSoul(var2.getUniqueId());
+               }
+
+               this.notify(var2, "&5☠ Souls &f" + this.soulCount(var2.getUniqueId()) + "&7/" + this.i("max_souls"));
+            }
+         }
+      }
+   }
+
+   @EventHandler
    public void onDeath(PlayerDeathEvent var1) {
       Player var2 = var1.getEntity();
       UUID var3 = var2.getUniqueId();
       this.souls.remove(var3);
+      this.soulTimes.remove(var3);
       this.cds.remove(var3);
       Player var4 = var2.getKiller();
       if (var4 != null && var4 != var2) {

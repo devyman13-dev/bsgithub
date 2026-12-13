@@ -34,6 +34,9 @@ wings_follow_view: false
 # true = wings beat when falling/flying/using abilities and flap now and then (idle_flap)
 # false = wings stay still
 wings_flap: false
+# true = wings are locked to your back (no sway or banking when you turn), like a cosmetic on your body
+# false = wings swing and bank a little when you turn
+wings_rigid: true
 hide_wings_with_elytra: true
 # hide your own halo/horns from yourself so they don't show in first person (others still see them)
 hide_own_head_piece: false
@@ -41,10 +44,10 @@ halo_scale: 0.45
 horns_scale: 0.6
 wing_scale: 0.35
 # client-side smoothing in ticks (1 = tightest, 2 = softer)
-deco_smoothing: 3
+deco_smoothing: 1
 # how often (in ticks) wings/halo/horns send position updates. 0 = automatic (matches deco_smoothing, max 3).
 # higher = less lag for everyone, slightly less snappy. 1 = every tick
-cosmetics_update_interval: 0
+cosmetics_update_interval: 1
 wing_particles: false
 # every so often the wings give a few flaps on their own while idle
 idle_flap: true
@@ -64,6 +67,9 @@ divine_cooldown: 20
 divine_blind: 3
 divine_slow: 5
 divine_radius: 5
+# glowing ball over the angel when Divine Light is used (ticks it lasts, and particles in it)
+divine_ball_duration: 40
+divine_ball_particles: 40
 fury_cooldown: 60
 fury_duration: 10
 fury_reduction: 0.6
@@ -95,3 +101,7 @@ skull_speed: 1.5
 skull_damage: 2
 skull_radius: 3
 max_souls: 20
+# each soul fades after this many seconds
+soul_duration: 4
+# souls gained for killing a mob (not a player) while holding the Demonic Blade. 0 = off
+soul_per_mob_kill: 1

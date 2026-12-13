@@ -33,6 +33,7 @@ final class Cosmetics {
    private static int poseInterval = 1;
    private boolean wingsFlap = false;
    private boolean wingsFollow = true;
+   private boolean wingsRigid = true;
    private final Map<UUID, Cosmetics.S> st = new HashMap<>();
 
    Cosmetics(AngelsVsDemons var1) {
@@ -54,6 +55,7 @@ final class Cosmetics {
             Cosmetics.poseInterval = var5 > 0 ? Math.min(var5, 4) : Math.max(1, Math.min(3, Cosmetics.this.pl.cfg.getInt("deco_smoothing", 1)));
             Cosmetics.this.wingsFlap = Cosmetics.this.pl.cfg.getBoolean("wings_flap", false);
             Cosmetics.this.wingsFollow = Cosmetics.this.pl.cfg.getBoolean("wings_follow_view", true);
+            Cosmetics.this.wingsRigid = Cosmetics.this.pl.cfg.getBoolean("wings_rigid", true);
 
             for (Player var2 : Bukkit.getOnlinePlayers()) {
                try {
@@ -488,11 +490,11 @@ final class Cosmetics {
             double var48 = var2.wli + var42 * var44 + (this.wingsFlap ? 1.2 * Math.sin(Math.toRadians(this.t * 4L)) : 0.0);
             double var50 = var2.wfo + var42 * 0.35 * foldShape(var40);
             boolean var52 = this.wingsFollow;
-            if (var52) {
+            if (var52 || this.wingsRigid) {
                var21 = 0.0;
             }
 
-            double[] var53 = qaxis('y', var52 ? -var84 : -(var86 - var2.lag));
+            double[] var53 = qaxis('y', var52 ? -var84 : -(var86 - (this.wingsRigid ? 0.0 : var2.lag)));
             double[] var54 = new double[]{0.0, 0.0, 0.0};
             double[] var55 = qaxis('x', 28.0 * var23);
             double var56 = this.pl.d("wing_scale") * var27;
