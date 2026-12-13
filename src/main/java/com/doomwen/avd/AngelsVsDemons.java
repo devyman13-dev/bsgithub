@@ -601,7 +601,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void lightPillar(Location var1) {
-      final float var2 = (float)Math.max(1.0, Math.min(4.0, this.d("divine_radius") * 0.6));
+      final float var2 = 3.0F;
       final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
          var1, Material.WHITE_CONCRETE, new org.joml.Vector3f(-var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(var2, 60.0F, var2)
       );
@@ -637,7 +637,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          .runTaskTimer(this, 0L, 1L);
    }
 
-   private void furyBurst(Location var1) {
+   private void lightBurst(Location var1, final double var9) {
       final org.bukkit.entity.BlockDisplay var2 = this.spawnGlow(
          var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-0.3F, 0.7F, -0.3F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.6F, 0.6F, 0.6F)
       );
@@ -653,7 +653,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      var2.setInterpolationDuration(8);
                      var2.setTransformation(
                         new org.bukkit.util.Transformation(
-                           new org.joml.Vector3f(-4.0F, -3.0F, -4.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(8.0F, 8.0F, 8.0F), new org.joml.Quaternionf()
+                           new org.joml.Vector3f((float)(-var9 / 2.0), (float)(1.0 - var9 / 2.0), (float)(-var9 / 2.0)),
+                           new org.joml.Quaternionf(),
+                           new org.joml.Vector3f((float)var9, (float)var9, (float)var9),
+                           new org.joml.Quaternionf()
                         )
                      );
                   }
@@ -731,8 +734,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          }
 
          final Player caster = var1;
-         if (this.cfg.getBoolean("divine_pillar", true)) {
-            this.lightPillar(var3);
+         if (this.cfg.getBoolean("divine_burst", true)) {
+            this.lightBurst(var3, Math.max(4.0, this.d("divine_radius") * 2.0));
          }
 
          final int ballTicks = Math.max(1, this.cfg.getInt("divine_ball_duration", 40));
@@ -790,8 +793,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.setCd(var1, "fury", this.i("fury_cooldown"));
          this.setCd(var1, "furyon", this.i("fury_duration"));
          this.cosmetics.spread(var1, 60);
-         if (this.cfg.getBoolean("fury_burst", true)) {
-            this.furyBurst(var1.getLocation());
+         if (this.cfg.getBoolean("fury_pillar", true)) {
+            this.lightPillar(var1.getLocation());
          }
 
          this.furyHits.put(var1.getUniqueId(), 0);
