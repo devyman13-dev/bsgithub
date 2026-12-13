@@ -512,6 +512,16 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 1, 0.0, 0.0, 0.0, 0.01, null, true
                );
          }
+
+         int var11 = Math.max(24, var3 / 4);
+
+         for (int var12 = 0; var12 < var11; var12++) {
+            double var13 = Math.PI * 2 * var12 / var11;
+            var0.getWorld()
+               .spawnParticle(
+                  Particle.FLAME, var0.clone().add(var1 * Math.cos(var13), 0.1, var1 * Math.sin(var13)), 1, 0.0, 0.0, 0.0, 0.01, null, true
+               );
+         }
       }
    }
 
@@ -652,14 +662,14 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      if (this.k > var6) {
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
-                        if (AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
+                        if (AngelsVsDemons.this.cfg.getBoolean("hellfire_caster_overlay", false) && AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
                            var1.sendTitle("§f" + AngelsVsDemons.this.s("glyph_fire"), "", 0, AngelsVsDemons.this.i("hellfire_duration") * 20, 10);
                         }
                      }
                   } else if (this.wait-- <= 0) {
                      this.wait = 1;
                      if (this.pulse++ < var7 && var3.getWorld() != null) {
-                        AngelsVsDemons.dome(var3, var4, 120);
+                        AngelsVsDemons.dome(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 400));
 
                         for (Entity var2x : var3.getWorld().getNearbyEntities(var3, var4, var4, var4)) {
                            if (var2x instanceof LivingEntity var3x

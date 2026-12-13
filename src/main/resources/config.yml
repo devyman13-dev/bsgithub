@@ -82,6 +82,10 @@ hellfire_charge: 1
 hellfire_duration: 2
 hellfire_radius: 10
 hellfire_damage: 0.5
+# particles per pulse in the hellfire dome (higher = denser, heavier on clients)
+hellfire_particles: 400
+# show the fire screen overlay to the demon who cast hellfire
+hellfire_caster_overlay: false
 skull_cooldown: 60
 skull_count: 3
 skull_speed: 1.5
