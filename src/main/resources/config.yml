@@ -67,9 +67,6 @@ divine_cooldown: 20
 divine_blind: 3
 divine_slow: 5
 divine_radius: 5
-# glowing ball over the angel when Divine Light is used (ticks it lasts, and particles in it)
-divine_ball_duration: 40
-divine_ball_particles: 40
 fury_cooldown: 60
 fury_duration: 10
 fury_reduction: 0.6
@@ -97,8 +94,10 @@ hellfire_particles: 400
 hellfire_plates: 40
 # true = the demon who casts hellfire cannot see the shards (keeps their screen clear). false = everyone sees them
 hellfire_hide_from_caster: false
-# white burst that fills the area around the angel for Divine Light (the blinding move)
+# white shards that burst out of the caster for Divine Light (turn off with false)
 divine_burst: true
+# number of white shards in it (more = denser)
+divine_plates: 40
 # tall white pillar of light for Angel Fury
 fury_pillar: true
 # pillar of light also appears on the enemy every time Angel Fury lands its strike (see fury_strike_every)
