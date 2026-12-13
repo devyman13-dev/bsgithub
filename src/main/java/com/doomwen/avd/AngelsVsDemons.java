@@ -1463,7 +1463,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                this.cosmetics.rebuild(var10);
             }
 
-            var1.sendMessage(c("&aAngels vs Demons config reloaded"));
+            var1.sendMessage(c("&aAngels vs Demons config reloaded &7(wing_scale=" + this.d("wing_scale") + ", halo_scale=" + this.d("halo_scale") + ", horns_scale=" + this.d("horns_scale") + ")"));
             break;
          default:
             return false;
