@@ -93,6 +93,12 @@ hellfire_radius: 10
 hellfire_damage: 0.5
 # particles per pulse in the hellfire dome (higher = denser, heavier on clients)
 hellfire_particles: 400
+# orange glass shards that form a ball for hellfire (0 = off, more = denser)
+hellfire_plates: 40
+# tall white pillar of light for Divine Light
+divine_pillar: true
+# white burst around the angel for Angel Fury
+fury_burst: true
 # show the fire screen overlay to the demon who cast hellfire
 hellfire_caster_overlay: false
 skull_cooldown: 60
