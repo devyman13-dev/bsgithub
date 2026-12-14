@@ -151,7 +151,7 @@ final class Cosmetics {
          var2x.setItemStack(var4);
          var2x.setItemDisplayTransform(ItemDisplayTransform.NONE);
          var2x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.01F, 0.01F, 0.01F), new Quaternionf()));
-         var2x.setInterpolationDuration(var5);
+         var2x.setInterpolationDuration(var2.contains("_wing_") ? var5 : Math.max(0, Math.min(10, this.pl.cfg.getInt("head_smoothing", var5))));
          var2x.setPersistent(false);
          var2x.addScoreboardTag("avd");
          var2x.addScoreboardTag("avd_deco");

@@ -54,6 +54,8 @@ wing_scale: 0.35
 deco_smoothing: 1
 # how often (in ticks) wings/halo/horns send position updates. 0 = automatic (matches deco_smoothing, max 3).
 # higher = less lag for everyone, slightly less snappy. 1 = every tick
+# halo and horn smoothness: 0 = snaps, 2-3 = smooth, higher = smoother but trails behind your head
+head_smoothing: 2
 cosmetics_update_interval: 1
 wing_particles: false
 # every so often the wings give a few flaps on their own while idle
