@@ -145,7 +145,7 @@ final class Cosmetics {
       Location var3 = var1.getLocation().clone();
       var3.setYaw(0.0F);
       var3.setPitch(0.0F);
-      ItemStack var4 = AngelsVsDemons.modelItem(Material.STONE, var2);
+      ItemStack var4 = AngelsVsDemons.modelItem(Material.PAPER, var2);
       int var5 = Math.max(0, this.pl.i("deco_smoothing"));
       ItemDisplay var6 = (ItemDisplay)var1.getWorld().spawn(var3, ItemDisplay.class, var2x -> {
          var2x.setItemStack(var4);
