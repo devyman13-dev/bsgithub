@@ -613,10 +613,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    // dense dome of dust that grows from the caster out to the radius.
    // each point sends 3 particles in one packet
-   private void expandParticles(Location center, double radius, Color color) {
+   private void expandParticles(Location center, double radius, Color color, final int points) {
       final Location base = center.clone();
       final DustOptions dustOptions = new DustOptions(color, 2.5F);
-      final int points = Math.max(0, this.cfg.getInt("burst_particles", 150));
       (new BukkitRunnable() {
          int step = 1;
 
@@ -775,7 +774,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          }
 
          if (this.cfg.getBoolean("divine_burst", true)) {
-            this.expandParticles(var3, var4, Color.WHITE);
+            this.expandParticles(var3, var4, Color.WHITE, this.cfg.getInt("burst_particles", 150));
          }
       }
    }
@@ -823,10 +822,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             public void run() {
                if (this.n++ <= 200 && !var3.isDead() && var3.isValid()) {
                   var3.getWorld().spawnParticle(Particle.FLAME, var3.getLocation(), 3, 0.15, 0.15, 0.15, 0.0, null, false);
-                  var3.getWorld().spawnParticle(Particle.LARGE_SMOKE, var3.getLocation(), 1, 0.1, 0.1, 0.1, 0.0, null, false);
-                  if (this.n % 3 == 0) {
-                     var3.getWorld().spawnParticle(Particle.LAVA, var3.getLocation(), 1, 0.2, 0.2, 0.2, 0.0, null, false);
-                  }
 
                   AngelsVsDemons.dust(var3.getLocation(), 173, 40, 0, 2.0F);
                } else {
@@ -862,7 +857,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
                         if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
-                           AngelsVsDemons.this.expandParticles(var3, var4, Color.fromRGB(255, 110, 0));
+                           AngelsVsDemons.this.expandParticles(var3, var4, Color.fromRGB(255, 110, 0), AngelsVsDemons.this.cfg.getInt("burst_particles", 150) / 2);
                         }
                         if (AngelsVsDemons.this.cfg.getBoolean("hellfire_caster_overlay", false) && AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
                            var1.sendTitle("§f" + AngelsVsDemons.this.s("glyph_fire"), "", 0, AngelsVsDemons.this.i("hellfire_duration") * 20, 10);
@@ -871,9 +866,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   } else if (this.wait-- <= 0) {
                      this.wait = 1;
                      if (this.pulse++ < var7 && var3.getWorld() != null) {
-                        AngelsVsDemons.dome(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 150));
-                        var3.getWorld().spawnParticle(Particle.LAVA, var3.clone().add(0.0, 1.0, 0.0), 8, var4 * 0.4, 1.0, var4 * 0.4, 0.0, null, false);
-                        var3.getWorld().spawnParticle(Particle.ASH, var3.clone().add(0.0, 2.0, 0.0), 15, var4 * 0.5, 2.0, var4 * 0.5, 0.0, null, false);
+                        if (this.pulse % 2 == 1) {
+                           AngelsVsDemons.dome(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 80));
+                           var3.getWorld().spawnParticle(Particle.LAVA, var3.clone().add(0.0, 1.0, 0.0), 8, var4 * 0.4, 1.0, var4 * 0.4, 0.0, null, false);
+                           var3.getWorld().spawnParticle(Particle.ASH, var3.clone().add(0.0, 2.0, 0.0), 15, var4 * 0.5, 2.0, var4 * 0.5, 0.0, null, false);
+                        }
 
                         for (Entity var2x : var3.getWorld().getNearbyEntities(var3, var4, var4, var4)) {
                            if (var2x instanceof LivingEntity var3x

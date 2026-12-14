@@ -94,7 +94,7 @@ hellfire_duration: 2
 hellfire_radius: 10
 hellfire_damage: 0.5
 # particles per pulse in the hellfire dome (higher = denser, heavier on clients)
-hellfire_particles: 150
+hellfire_particles: 80
 # expanding orange particle dome for hellfire (0 = off, 1 = on)
 hellfire_plates: 1
 # expanding white particle dome for Divine Light (turn off with false)
