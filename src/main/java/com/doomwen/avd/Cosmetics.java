@@ -151,12 +151,17 @@ final class Cosmetics {
          var2x.setItemStack(var4);
          var2x.setItemDisplayTransform(ItemDisplayTransform.NONE);
          var2x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.01F, 0.01F, 0.01F), new Quaternionf()));
-         var2x.setInterpolationDuration(var5);
+         var2x.setInterpolationDuration(var2.contains("_wing_") ? Math.max(2, var5) : var5);
          var2x.setPersistent(false);
          var2x.addScoreboardTag("avd");
          var2x.addScoreboardTag("avd_deco");
       });
       var1.addPassenger(var6);
+      // others still see the wings; the head piece has its own setting
+      if (var2.contains("_wing_") && this.pl.cfg.getBoolean("hide_own_wings", true)) {
+         var1.hideEntity(this.pl, var6);
+      }
+
       return var6;
    }
 
@@ -368,6 +373,7 @@ final class Cosmetics {
          double var25 = Math.min(1.0, var2.age / 12.0);
          double var27 = Math.max(0.02, 1.0 - (1.0 - var25) * (1.0 - var25) * (1.0 - var25));
          boolean var29 = this.pl.isAngel(var1);
+         boolean haloAnimated = this.pl.cfg.getBoolean("halo_animation", false);
          ItemDisplay var30 = var2.parts.get("head");
          if (var30 != null) {
             double[] var31 = qmul(qaxis('y', -var84), qaxis('x', var7));
@@ -377,8 +383,8 @@ final class Cosmetics {
                   var30,
                   var31,
                   var32,
-                  new double[]{0.0, 0.27 - 0.07 * var23 + 0.025 * Math.sin(Math.toRadians(this.t * 5L)), 0.0},
-                  qaxis('y', this.t * 2.5 % 360.0),
+                  new double[]{0.0, 0.27 - 0.07 * var23 + (haloAnimated ? 0.025 * Math.sin(Math.toRadians(this.t * 5L)) : 0.0), 0.0},
+                  qaxis('y', haloAnimated ? this.t * 2.5 % 360.0 : 0.0),
                   this.pl.d("halo_scale") * var27,
                   new double[]{0.0, -0.4375, 0.0}
                );
@@ -425,8 +431,8 @@ final class Cosmetics {
             var2.air = var1.isOnGround() ? 0 : var2.air + 1;
             double var90 = 6.0;
             double var33 = 4.0;
-            double var35 = 0.0;
-            double var37 = 6.0;
+            double var35 = 10.0;
+            double var37 = 9.0;
             if (var2.spread > 0) {
                var90 = -18.0;
                var33 = 14.0;
@@ -456,6 +462,7 @@ final class Cosmetics {
             } else if (var1.isSneaking()) {
                var90 = 14.0;
                var33 = -4.0;
+               var35 = 0.0;
             } else if (var2.burst > 0) {
                var90 = -8.0;
                var33 = 12.0;
@@ -522,14 +529,14 @@ final class Cosmetics {
                double[] var94 = new double[]{var66 * 0.13, -0.47 + 0.079 * var23, -0.15 - 0.015 * var23};
                ItemDisplay var73 = var2.parts.get(var67 + "i");
                ItemDisplay var74 = var2.parts.get(var67 + "o");
-               if (var73 != null) {
+               if (var73 != null && this.t % 2L == 0L) {
                   pose(var73, var53, var54, var94, var68, var56, var93);
                }
 
                double[] var75 = qrot(var68, new double[]{var56 * (var71[0] - var93[0]), var56 * (var71[1] - var93[1]), var56 * (var71[2] - var93[2])});
                double[] var76 = new double[]{var94[0] + var75[0], var94[1] + var75[1], var94[2] + var75[2]};
                double[] var77 = qmul(var68, var69);
-               if (var74 != null) {
+               if (var74 != null && this.t % 2L == 0L) {
                   pose(var74, var53, var54, var76, var77, var56, var71);
                }
 

@@ -27,6 +27,7 @@ glyph_fire: ""
 
 # ---- cosmetics (resource pack) ----
 # halo + angel wings for angels, horns + demon wings for demons
+# angel and demon wings
 wings: true
 # true = wings always sit straight behind where you are facing
 # false = wings follow your body (vanilla body turning) and swing/bank when you turn
@@ -40,6 +41,10 @@ wings_rigid: true
 hide_wings_with_elytra: true
 # hide your own halo/horns from yourself so they don't show in first person (others still see them)
 hide_own_head_piece: false
+# hide your own wings from yourself (others still see them)
+hide_own_wings: false
+# true = halo spins and bobs (sends constant updates to nearby players)
+halo_animation: false
 halo_scale: 0.45
 horns_scale: 0.6
 wing_scale: 0.35
@@ -89,15 +94,13 @@ hellfire_duration: 2
 hellfire_radius: 10
 hellfire_damage: 0.5
 # particles per pulse in the hellfire dome (higher = denser, heavier on clients)
-hellfire_particles: 400
-# orange glass shards that form a ball for hellfire (0 = off, more = denser)
-hellfire_plates: 40
+hellfire_particles: 100
+# expanding orange glass block for hellfire (0 = off, 1 = on)
+hellfire_plates: 1
 # true = the demon who casts hellfire cannot see the shards (keeps their screen clear). false = everyone sees them
 hellfire_hide_from_caster: false
-# white shards that burst out of the caster for Divine Light (turn off with false)
+# expanding white glass block for Divine Light (turn off with false)
 divine_burst: true
-# number of white shards in it (more = denser)
-divine_plates: 40
 # tall white pillar of light for Angel Fury
 fury_pillar: true
 # pillar of light also appears on the enemy every time Angel Fury lands its strike (see fury_strike_every)
