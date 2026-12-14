@@ -199,6 +199,7 @@ final class Cosmetics {
    private void build(Player var1, String var2) {
       Cosmetics.S var3 = this.s(var1);
       var3.age = 0;
+      var3.still = 0;
       String var4 = var2.startsWith("angel") ? "angel" : "demon";
       ItemDisplay var5 = this.spawnPiece(var1, var4.equals("angel") ? "avd:item/halo" : "avd:item/horns");
       if (this.pl.cfg.getBoolean("hide_own_head_piece", true)) {
@@ -372,6 +373,19 @@ final class Cosmetics {
          var2.age++;
          double var25 = Math.min(1.0, var2.age / 12.0);
          double var27 = Math.max(0.02, 1.0 - (1.0 - var25) * (1.0 - var25) * (1.0 - var25));
+         // once a player has held the same pose for a while, there is nothing to update
+         boolean moved = Math.abs(wrap(var84 - var2.seenYaw)) > 0.5 || Math.abs(var7 - var2.seenPitch) > 0.5
+            || Math.abs(wrap(var86 - var2.seenBody)) > 0.5 || var1.isSneaking() != var2.seenSneak;
+         if (moved) {
+            var2.seenYaw = var84;
+            var2.seenPitch = var7;
+            var2.seenBody = var86;
+            var2.seenSneak = var1.isSneaking();
+            var2.still = 0;
+         } else if (++var2.still > 30 && !this.wingsFlap && !this.pl.cfg.getBoolean("halo_animation", false)) {
+            return;
+         }
+
          boolean var29 = this.pl.isAngel(var1);
          boolean haloAnimated = this.pl.cfg.getBoolean("halo_animation", false);
          ItemDisplay var30 = var2.parts.get("head");
@@ -579,6 +593,11 @@ final class Cosmetics {
       double wam = 0.0;
       double wph = 0.0;
       int age;
+      int still;
+      double seenYaw;
+      double seenPitch;
+      double seenBody;
+      boolean seenSneak;
       int swing;
       int spread;
       int burst;

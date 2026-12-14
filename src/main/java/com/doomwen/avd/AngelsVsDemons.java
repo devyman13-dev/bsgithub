@@ -1476,6 +1476,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void auras(Player var1) {
+      // these particles are only the fallback for servers without the resource pack
+      if (this.b("use_pack")) {
+         return;
+      }
+
       UUID var2 = var1.getUniqueId();
       Location var3 = var1.getLocation();
       Location var4 = this.lastPos.get(var2);
