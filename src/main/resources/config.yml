@@ -47,6 +47,8 @@ hide_own_wings: false
 halo_animation: false
 halo_scale: 0.45
 horns_scale: 0.6
+# moves the wings up or down your back, in blocks (negative = lower, 0 = the old height)
+wings_height: -0.3
 wing_scale: 0.35
 # client-side smoothing in ticks (1 = tightest, 2 = softer)
 deco_smoothing: 1

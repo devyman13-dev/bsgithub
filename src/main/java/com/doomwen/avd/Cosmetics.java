@@ -145,7 +145,7 @@ final class Cosmetics {
       Location var3 = var1.getLocation().clone();
       var3.setYaw(0.0F);
       var3.setPitch(0.0F);
-      ItemStack var4 = AngelsVsDemons.modelItem(Material.PAPER, var2);
+      ItemStack var4 = AngelsVsDemons.modelItem(Material.STONE, var2);
       int var5 = Math.max(0, this.pl.i("deco_smoothing"));
       ItemDisplay var6 = (ItemDisplay)var1.getWorld().spawn(var3, ItemDisplay.class, var2x -> {
          var2x.setItemStack(var4);
@@ -540,7 +540,7 @@ final class Cosmetics {
 
                double[] var93 = new double[]{var66 * var58[0], var58[1], var58[2]};
                double[] var71 = new double[]{var66 * var59[0], var59[1], var59[2]};
-               double[] var94 = new double[]{var66 * 0.13, -0.47 + 0.079 * var23, -0.15 - 0.015 * var23};
+               double[] var94 = new double[]{var66 * 0.13, -0.47 + this.pl.cfg.getDouble("wings_height", -0.3) + 0.079 * var23, -0.15 - 0.015 * var23};
                ItemDisplay var73 = var2.parts.get(var67 + "i");
                ItemDisplay var74 = var2.parts.get(var67 + "o");
                if (var73 != null) {
