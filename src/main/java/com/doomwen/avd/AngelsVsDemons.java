@@ -589,26 +589,73 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
 
-   // straight vertical beam. particles ignore which way the target is looking
+   private org.bukkit.entity.BlockDisplay spawnGlow(
+      Location var1, Material var2, org.joml.Vector3f var3, org.joml.Quaternionf var4, org.joml.Vector3f var5
+   ) {
+      return var1.getWorld().spawn(var1, org.bukkit.entity.BlockDisplay.class, var5x -> {
+         var5x.setBlock(var2.createBlockData());
+         var5x.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+         var5x.setTransformation(new org.bukkit.util.Transformation(var3, var4, var5, new org.joml.Quaternionf()));
+         var5x.setViewRange(4.0F);
+         var5x.setPersistent(false);
+         var5x.addScoreboardTag("avd");
+      });
+   }
+
    private void lightPillar(Location target) {
-      final Location base = target.clone();
+      // copy without the target's look direction, otherwise the pillar leans with it
+      Location var1 = target.clone();
+      var1.setYaw(0.0F);
+      var1.setPitch(0.0F);
+      final float var2 = 3.0F;
+      final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
+         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(var2, 60.0F, var2)
+      );
+      final org.bukkit.entity.BlockDisplay var4 = this.spawnGlow(
+         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(-var2, 60.0F, var2)
+      );
       (new BukkitRunnable() {
-         int n = 0;
+            int n = 0;
 
-         public void run() {
-            World world = base.getWorld();
-            if (this.n++ >= 4 || world == null) {
-               this.cancel();
-               return;
-            }
+            public void run() {
+               if (!var3.isValid()) {
+                  var4.remove();
+                  this.cancel();
+               } else {
+                  if (this.n == 6) {
+                     var3.setInterpolationDelay(0);
+                     var3.setInterpolationDuration(10);
+                     var3.setTransformation(
+                        new org.bukkit.util.Transformation(
+                           new org.joml.Vector3f(-0.02F, -2.0F, -0.02F),
+                           new org.joml.Quaternionf(),
+                           new org.joml.Vector3f(0.04F, 60.0F, 0.04F),
+                           new org.joml.Quaternionf()
+                        )
+                     );
+                     var4.setInterpolationDelay(0);
+                     var4.setInterpolationDuration(10);
+                     var4.setTransformation(
+                        new org.bukkit.util.Transformation(
+                           new org.joml.Vector3f(0.02F, -2.0F, -0.02F),
+                           new org.joml.Quaternionf(),
+                           new org.joml.Vector3f(-0.04F, 60.0F, 0.04F),
+                           new org.joml.Quaternionf()
+                        )
+                     );
+                  }
 
-            for (double y = 0.0; y <= 14.0; y += 0.35) {
-               Location point = base.clone().add(0.0, y, 0.0);
-               world.spawnParticle(Particle.DUST, point, 4, 0.08, 0.1, 0.08, 0.0, new DustOptions(Color.WHITE, 2.0F), false);
-               world.spawnParticle(Particle.END_ROD, point, 1, 0.05, 0.1, 0.05, 0.0, null, false);
+                  if (this.n >= 18) {
+                     var3.remove();
+                     var4.remove();
+                     this.cancel();
+                  }
+
+                  this.n++;
+               }
             }
-         }
-      }).runTaskTimer(this, 0L, 3L);
+         })
+         .runTaskTimer(this, 0L, 1L);
    }
 
    // dense dome of dust that grows from the caster out to the radius.
