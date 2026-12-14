@@ -55,7 +55,7 @@ deco_smoothing: 1
 # halo and horn smoothness: 0 = snaps, 2-3 = smooth, higher = smoother but trails behind your head
 head_smoothing: 2
 # wing smoothness: 1 = tightest, 3 = smooth, higher = smoother but trails behind you
-wing_smoothing: 3
+wing_smoothing: 4
 # how often (in ticks) wings/halo/horns send position updates. 0 = automatic (matches deco_smoothing, max 3).
 # higher = less lag for everyone, slightly less snappy. 1 = every tick
 cosmetics_update_interval: 1

@@ -151,7 +151,7 @@ final class Cosmetics {
          var2x.setItemStack(var4);
          var2x.setItemDisplayTransform(ItemDisplayTransform.NONE);
          var2x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.01F, 0.01F, 0.01F), new Quaternionf()));
-         var2x.setInterpolationDuration(var2.contains("_wing_") ? Math.max(0, Math.min(10, this.pl.cfg.getInt("wing_smoothing", 3))) : Math.max(0, Math.min(10, this.pl.cfg.getInt("head_smoothing", var5))));
+         var2x.setInterpolationDuration(var2.contains("_wing_") ? Math.max(0, Math.min(10, this.pl.cfg.getInt("wing_smoothing", 4))) : Math.max(0, Math.min(10, this.pl.cfg.getInt("head_smoothing", var5))));
          var2x.setPersistent(false);
          var2x.addScoreboardTag("avd");
          var2x.addScoreboardTag("avd_deco");
@@ -515,7 +515,9 @@ final class Cosmetics {
                var21 = 0.0;
             }
 
-            double[] var53 = qaxis('y', var52 ? -var84 : -(var86 - (this.wingsRigid ? 0.0 : var2.lag)));
+            // turns arrive unevenly (none one tick, two the next), so ease toward the view direction
+            var2.viewYaw = Double.isNaN(var2.viewYaw) ? var84 : wrap(var2.viewYaw + wrap(var84 - var2.viewYaw) * 0.5);
+            double[] var53 = qaxis('y', var52 ? -var2.viewYaw : -(var86 - (this.wingsRigid ? 0.0 : var2.lag)));
             double[] var54 = new double[]{0.0, 0.0, 0.0};
             double[] var55 = qaxis('x', 28.0 * var23);
             double var56 = this.pl.d("wing_scale") * var27;
@@ -595,6 +597,7 @@ final class Cosmetics {
       int age;
       int still;
       double seenYaw;
+      double viewYaw = Double.NaN;
       double seenPitch;
       double seenBody;
       boolean seenSneak;
