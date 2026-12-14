@@ -544,7 +544,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             double var9 = Math.toRadians(var4 * 137.5);
             var0.getWorld()
                .spawnParticle(
-                  Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 1, 0.0, 0.0, 0.0, 0.01, null, false
+                  Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 3, 0.25, 0.25, 0.25, 0.01, null, false
                );
          }
 
@@ -589,107 +589,57 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
 
-   private org.bukkit.entity.BlockDisplay spawnGlow(
-      Location var1, Material var2, org.joml.Vector3f var3, org.joml.Quaternionf var4, org.joml.Vector3f var5
-   ) {
-      return var1.getWorld().spawn(var1, org.bukkit.entity.BlockDisplay.class, var5x -> {
-         var5x.setBlock(var2.createBlockData());
-         var5x.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-         var5x.setTransformation(new org.bukkit.util.Transformation(var3, var4, var5, new org.joml.Quaternionf()));
-         var5x.setViewRange(4.0F);
-         var5x.setPersistent(false);
-         var5x.addScoreboardTag("avd");
-      });
-   }
-
-   private void lightPillar(Location var1) {
-      final float var2 = 3.0F;
-      final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
-         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(var2, 60.0F, var2)
-      );
-      final org.bukkit.entity.BlockDisplay var4 = this.spawnGlow(
-         var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(-var2, 60.0F, var2)
-      );
+   // straight vertical beam. particles ignore which way the target is looking
+   private void lightPillar(Location target) {
+      final Location base = target.clone();
       (new BukkitRunnable() {
-            int n = 0;
+         int n = 0;
 
-            public void run() {
-               if (!var3.isValid()) {
-                  var4.remove();
-                  this.cancel();
-               } else {
-                  if (this.n == 6) {
-                     var3.setInterpolationDelay(0);
-                     var3.setInterpolationDuration(10);
-                     var3.setTransformation(
-                        new org.bukkit.util.Transformation(
-                           new org.joml.Vector3f(-0.02F, -2.0F, -0.02F),
-                           new org.joml.Quaternionf(),
-                           new org.joml.Vector3f(0.04F, 60.0F, 0.04F),
-                           new org.joml.Quaternionf()
-                        )
-                     );
-                     var4.setInterpolationDelay(0);
-                     var4.setInterpolationDuration(10);
-                     var4.setTransformation(
-                        new org.bukkit.util.Transformation(
-                           new org.joml.Vector3f(0.02F, -2.0F, -0.02F),
-                           new org.joml.Quaternionf(),
-                           new org.joml.Vector3f(-0.04F, 60.0F, 0.04F),
-                           new org.joml.Quaternionf()
-                        )
-                     );
-                  }
-
-                  if (this.n >= 18) {
-                     var3.remove();
-                     var4.remove();
-                     this.cancel();
-                  }
-
-                  this.n++;
-               }
+         public void run() {
+            World world = base.getWorld();
+            if (this.n++ >= 4 || world == null) {
+               this.cancel();
+               return;
             }
-         })
-         .runTaskTimer(this, 0L, 1L);
+
+            for (double y = 0.0; y <= 14.0; y += 0.35) {
+               Location point = base.clone().add(0.0, y, 0.0);
+               world.spawnParticle(Particle.DUST, point, 4, 0.08, 0.1, 0.08, 0.0, new DustOptions(Color.WHITE, 2.0F), false);
+               world.spawnParticle(Particle.END_ROD, point, 1, 0.05, 0.1, 0.05, 0.0, null, false);
+            }
+         }
+      }).runTaskTimer(this, 0L, 3L);
    }
 
-   // a glass block that grows from the caster out to the ability's radius.
-   // the second, mirrored copy makes it visible from inside as well
-   private void expandBlock(Location center, double radius, Material material, long lifeTicks, Player hideFrom) {
-      if (center.getWorld() == null) {
-         return;
-      }
+   // dense dome of dust that grows from the caster out to the radius.
+   // each point sends 3 particles in one packet
+   private void expandParticles(Location center, double radius, Color color) {
+      final Location base = center.clone();
+      final DustOptions dustOptions = new DustOptions(color, 2.5F);
+      final int points = Math.max(0, this.cfg.getInt("burst_particles", 150));
+      (new BukkitRunnable() {
+         int step = 1;
 
-      Location origin = center.clone();
-      origin.setYaw(0.0F);
-      origin.setPitch(0.0F);
-      float size = (float)(radius * 2.0);
-
-      for (float side : new float[]{1.0F, -1.0F}) {
-         org.bukkit.entity.BlockDisplay cube = this.spawnGlow(
-            origin, material, new org.joml.Vector3f(0.0F, 1.0F, 0.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(side * 0.01F, 0.01F, 0.01F)
-         );
-         if (hideFrom != null) {
-            hideFrom.hideEntity(this, cube);
-         }
-
-         Bukkit.getScheduler().runTaskLater(this, () -> {
-            if (cube.isValid()) {
-               cube.setInterpolationDelay(0);
-               cube.setInterpolationDuration(10);
-               cube.setTransformation(
-                  new org.bukkit.util.Transformation(
-                     new org.joml.Vector3f(-side * size / 2.0F, 1.0F - size / 2.0F, -size / 2.0F),
-                     new org.joml.Quaternionf(),
-                     new org.joml.Vector3f(side * size, size, size),
-                     new org.joml.Quaternionf()
-                  )
-               );
+         public void run() {
+            World world = base.getWorld();
+            if (this.step > 5 || world == null) {
+               this.cancel();
+               return;
             }
-         }, 2L);
-         Bukkit.getScheduler().runTaskLater(this, cube::remove, lifeTicks);
-      }
+
+            double reach = radius * this.step / 5.0;
+
+            for (int i = 0; i < points; i++) {
+               double height = (i + 0.5) / points;
+               double flat = Math.sqrt(1.0 - height * height);
+               double angle = i * 2.39996;
+               Location point = base.clone().add(reach * flat * Math.cos(angle), reach * height, reach * flat * Math.sin(angle));
+               world.spawnParticle(Particle.DUST, point, 3, 0.2, 0.2, 0.2, 0.0, dustOptions, false);
+            }
+
+            this.step++;
+         }
+      }).runTaskTimer(this, 0L, 2L);
    }
 
    static void fireImpact(Location var0) {
@@ -825,7 +775,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          }
 
          if (this.cfg.getBoolean("divine_burst", true)) {
-            this.expandBlock(var3, var4, Material.WHITE_STAINED_GLASS, 20L, null);
+            this.expandParticles(var3, var4, Color.WHITE);
          }
       }
    }
@@ -912,10 +862,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
                         if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
-                           AngelsVsDemons.this.expandBlock(
-                              var3, var4, Material.ORANGE_STAINED_GLASS, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10,
-                              AngelsVsDemons.this.b("hellfire_hide_from_caster") ? var1 : null
-                           );
+                           AngelsVsDemons.this.expandParticles(var3, var4, Color.fromRGB(255, 110, 0));
                         }
                         if (AngelsVsDemons.this.cfg.getBoolean("hellfire_caster_overlay", false) && AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
                            var1.sendTitle("§f" + AngelsVsDemons.this.s("glyph_fire"), "", 0, AngelsVsDemons.this.i("hellfire_duration") * 20, 10);
@@ -924,7 +871,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   } else if (this.wait-- <= 0) {
                      this.wait = 1;
                      if (this.pulse++ < var7 && var3.getWorld() != null) {
-                        AngelsVsDemons.dome(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 100));
+                        AngelsVsDemons.dome(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 150));
                         var3.getWorld().spawnParticle(Particle.LAVA, var3.clone().add(0.0, 1.0, 0.0), 8, var4 * 0.4, 1.0, var4 * 0.4, 0.0, null, false);
                         var3.getWorld().spawnParticle(Particle.ASH, var3.clone().add(0.0, 2.0, 0.0), 15, var4 * 0.5, 2.0, var4 * 0.5, 0.0, null, false);
 

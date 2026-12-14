@@ -151,7 +151,7 @@ final class Cosmetics {
          var2x.setItemStack(var4);
          var2x.setItemDisplayTransform(ItemDisplayTransform.NONE);
          var2x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.01F, 0.01F, 0.01F), new Quaternionf()));
-         var2x.setInterpolationDuration(var2.contains("_wing_") ? Math.max(2, var5) : var5);
+         var2x.setInterpolationDuration(var5);
          var2x.setPersistent(false);
          var2x.addScoreboardTag("avd");
          var2x.addScoreboardTag("avd_deco");
@@ -529,14 +529,14 @@ final class Cosmetics {
                double[] var94 = new double[]{var66 * 0.13, -0.47 + 0.079 * var23, -0.15 - 0.015 * var23};
                ItemDisplay var73 = var2.parts.get(var67 + "i");
                ItemDisplay var74 = var2.parts.get(var67 + "o");
-               if (var73 != null && this.t % 2L == 0L) {
+               if (var73 != null) {
                   pose(var73, var53, var54, var94, var68, var56, var93);
                }
 
                double[] var75 = qrot(var68, new double[]{var56 * (var71[0] - var93[0]), var56 * (var71[1] - var93[1]), var56 * (var71[2] - var93[2])});
                double[] var76 = new double[]{var94[0] + var75[0], var94[1] + var75[1], var94[2] + var75[2]};
                double[] var77 = qmul(var68, var69);
-               if (var74 != null && this.t % 2L == 0L) {
+               if (var74 != null) {
                   pose(var74, var53, var54, var76, var77, var56, var71);
                }
 
