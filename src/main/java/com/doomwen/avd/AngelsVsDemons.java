@@ -536,30 +536,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
-   static void dome(Location var0, double var1, int var3) {
-      if (var0.getWorld() != null) {
-         for (int var4 = 1; var4 <= var3; var4++) {
-            double var5 = (double)var4 / var3;
-            double var7 = Math.sqrt(1.0 - var5 * var5);
-            double var9 = Math.toRadians(var4 * 137.5);
-            var0.getWorld()
-               .spawnParticle(
-                  Particle.FLAME, var0.clone().add(var1 * var7 * Math.cos(var9), var1 * var5, var1 * var7 * Math.sin(var9)), 3, 0.25, 0.25, 0.25, 0.01, null, false
-               );
-         }
-
-         int var11 = Math.max(24, var3 / 4);
-
-         for (int var12 = 0; var12 < var11; var12++) {
-            double var13 = Math.PI * 2 * var12 / var11;
-            var0.getWorld()
-               .spawnParticle(
-                  Particle.FLAME, var0.clone().add(var1 * Math.cos(var13), 0.1, var1 * Math.sin(var13)), 1, 0.0, 0.0, 0.0, 0.01, null, false
-               );
-         }
-      }
-   }
-
    void ability1(Player var1) {
       if (this.cd(var1, "frozen") <= 0) {
          if (this.getLevel(var1) < this.i("level_ability1")) {
@@ -858,7 +834,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             if (var7 != var1 && !(var7.getLocation().distance(var1.getLocation()) > var4) && this.canHurt(var1, var7)) {
                var7.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, this.i("divine_blind") * 20, 0));
                var7.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, this.i("divine_slow") * 20, 1));
-               this.overlay(var7, this.s("glyph_flash"), "§f");
+               this.blindEffect(var7, this.i("divine_blind") * 20);
                this.notify(var7, "&f☀ &lBlinded by divine light");
             }
          }
@@ -947,11 +923,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      if (this.k > var6) {
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
+                        AngelsVsDemons.this.fireRing(var3, var4, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10);
                         if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
                            AngelsVsDemons.this.expandBlock(
                               var3, var4, Material.ORANGE_STAINED_GLASS, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10, null
                            );
-                           AngelsVsDemons.this.expandParticles(var3, var4, Color.fromRGB(255, 110, 0), AngelsVsDemons.this.cfg.getInt("burst_particles", 150) / 2);
                         }
                         if (AngelsVsDemons.this.cfg.getBoolean("hellfire_caster_overlay", false) && AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
                            var1.sendTitle("§f" + AngelsVsDemons.this.s("glyph_fire"), "", 0, AngelsVsDemons.this.i("hellfire_duration") * 20, 10);
@@ -961,7 +937,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      this.wait = 1;
                      if (this.pulse++ < var7 && var3.getWorld() != null) {
                         if (this.pulse % 2 == 1) {
-                           AngelsVsDemons.dome(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 80));
+                           AngelsVsDemons.ringOfFire(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 80));
                            var3.getWorld().spawnParticle(Particle.LAVA, var3.clone().add(0.0, 1.0, 0.0), 8, var4 * 0.4, 1.0, var4 * 0.4, 0.0, null, false);
                            var3.getWorld().spawnParticle(Particle.ASH, var3.clone().add(0.0, 2.0, 0.0), 15, var4 * 0.5, 2.0, var4 * 0.5, 0.0, null, false);
                         }
@@ -1119,12 +1095,91 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          .runTaskTimer(this, 0L, 4L);
    }
 
+   // white smite bolt (no extra damage), a cloud around the target and, with the pack, fog on their screen
+   private void blindEffect(final LivingEntity target, final int ticks) {
+      if (this.cfg.getBoolean("divine_smite", true)) {
+         target.getWorld().strikeLightningEffect(target.getLocation());
+      }
+
+      if (target instanceof Player player && this.b("use_pack")) {
+         // the pack's animated fog takes the colour of the text, here a pale grey
+         player.sendTitle("§x§D§8§E§0§E§8" + this.s("glyph_fog"), "", 0, ticks, 10);
+      }
+
+      (new BukkitRunnable() {
+         int age = 0;
+
+         public void run() {
+            if (this.age >= ticks || target.isDead() || !target.isValid() || !target.hasPotionEffect(PotionEffectType.BLINDNESS)) {
+               this.cancel();
+               return;
+            }
+
+            target.getWorld().spawnParticle(Particle.CLOUD, target.getLocation().add(0.0, 1.2, 0.0), 14, 0.7, 0.6, 0.7, 0.01, null, false);
+            this.age += 4;
+         }
+      }).runTaskTimer(this, 0L, 4L);
+   }
+
+   static void ringOfFire(Location center, double radius, int points) {
+      World world = center.getWorld();
+      if (world != null) {
+         for (int i = 0; i < points; i++) {
+            double angle = Math.PI * 2 * i / points;
+            Location point = center.clone().add(radius * Math.cos(angle), 0.4, radius * Math.sin(angle));
+            world.spawnParticle(Particle.FLAME, point, 4, 0.2, 0.45, 0.2, 0.01, null, false);
+         }
+      }
+   }
+
+   // standing animated flames around the edge of hellfire. needs the resource pack
+   private void fireRing(Location center, double radius, long lifeTicks) {
+      World world = center.getWorld();
+      int flames = this.cfg.getInt("hellfire_ring_flames", 32);
+      if (world == null || !this.b("use_pack")) {
+         return;
+      }
+
+      for (int i = 0; i < flames; i++) {
+         double angle = Math.PI * 2 * i / flames;
+         Location point = center.clone().add(radius * Math.cos(angle), 0.0, radius * Math.sin(angle));
+         point.setYaw((float)Math.toDegrees(angle));
+         point.setPitch(0.0F);
+         org.bukkit.entity.ItemDisplay flame = world.spawn(point, org.bukkit.entity.ItemDisplay.class, display -> {
+            display.setItemStack(modelItem(Material.FIRE_CHARGE, "avd:item/animated_fire"));
+            display.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            display.setTransformation(flameShape(0.01F));
+            display.setPersistent(false);
+            display.addScoreboardTag("avd");
+         });
+         Bukkit.getScheduler().runTaskLater(this, () -> glideFlame(flame, 2.6F), 2L);
+         Bukkit.getScheduler().runTaskLater(this, () -> glideFlame(flame, 0.01F), Math.max(10L, lifeTicks - 8L));
+         Bukkit.getScheduler().runTaskLater(this, flame::remove, Math.max(10L, lifeTicks - 8L) + 9L);
+      }
+   }
+
+   private static org.bukkit.util.Transformation flameShape(float size) {
+      // lifted by half its size so the flame stands on the ground
+      return new org.bukkit.util.Transformation(
+         new org.joml.Vector3f(0.0F, size / 2.0F, 0.0F),
+         new org.joml.Quaternionf(),
+         new org.joml.Vector3f(size, size, size),
+         new org.joml.Quaternionf()
+      );
+   }
+
+   private static void glideFlame(org.bukkit.entity.ItemDisplay flame, float size) {
+      if (flame.isValid()) {
+         flame.setInterpolationDelay(0);
+         flame.setInterpolationDuration(8);
+         flame.setTransformation(flameShape(size));
+      }
+   }
+
    private void flashbang(LivingEntity var1) {
       var1.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0));
       var1.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1));
-      if (var1 instanceof Player var2) {
-         this.overlay(var2, this.s("glyph_flash"), "§f");
-      }
+      this.blindEffect(var1, 40);
 
       this.sfx(var1.getLocation(), "entity.firework_rocket.blast", 2.0F, 1.3F);
       var1.getWorld().spawnParticle(Particle.END_ROD, var1.getLocation().add(0.0, 1.0, 0.0), 25, 0.4, 0.6, 0.4, 0.0, null, false);
