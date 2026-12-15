@@ -107,7 +107,7 @@ hellfire_damage: 0.5
 hellfire_particles: 80
 # animated flames standing around the edge of hellfire (needs the resource pack, 0 = none)
 hellfire_ring_flames: 32
-# expanding orange particle dome for hellfire (0 = off, 1 = on)
+# expanding orange glass block for hellfire (0 = off, 1 = on)
 hellfire_plates: 0
 # expanding white particle dome for Divine Light (turn off with false)
 divine_burst: true
