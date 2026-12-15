@@ -1095,7 +1095,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          .runTaskTimer(this, 0L, 4L);
    }
 
-   // white smite bolt (no extra damage), a cloud around the target and, with the pack, fog on their screen
+   // white smite bolt (no extra damage), a fog block around the target and, with the pack, fog on their screen
    private void blindEffect(final LivingEntity target, final int ticks) {
       if (this.cfg.getBoolean("divine_smite", true)) {
          target.getWorld().strikeLightningEffect(target.getLocation());
@@ -1106,19 +1106,46 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          player.sendTitle("§x§D§8§E§0§E§8" + this.s("glyph_fog"), "", 0, ticks, 10);
       }
 
+      // a block of fog around the target that follows them, so it shows with particles turned off.
+      // the mirrored copy is what the blinded player sees from inside
+      final float size = 2.6F;
+      final org.bukkit.entity.BlockDisplay[] fog = new org.bukkit.entity.BlockDisplay[2];
+
+      for (int i = 0; i < 2; i++) {
+         float side = i == 0 ? 1.0F : -1.0F;
+         fog[i] = this.spawnGlow(
+            this.level(target.getLocation()),
+            Material.LIGHT_GRAY_STAINED_GLASS,
+            new org.joml.Vector3f(-side * size / 2.0F, -0.2F, -size / 2.0F),
+            new org.joml.Quaternionf(),
+            new org.joml.Vector3f(side * size, size, size)
+         );
+         fog[i].setTeleportDuration(2);
+      }
+
       (new BukkitRunnable() {
          int age = 0;
 
          public void run() {
-            if (this.age >= ticks || target.isDead() || !target.isValid() || !target.hasPotionEffect(PotionEffectType.BLINDNESS)) {
+            if (this.age++ >= ticks || target.isDead() || !target.isValid() || !target.hasPotionEffect(PotionEffectType.BLINDNESS)) {
+               fog[0].remove();
+               fog[1].remove();
                this.cancel();
                return;
             }
 
-            target.getWorld().spawnParticle(Particle.CLOUD, target.getLocation().add(0.0, 1.2, 0.0), 14, 0.7, 0.6, 0.7, 0.01, null, false);
-            this.age += 4;
+            for (org.bukkit.entity.BlockDisplay part : fog) {
+               part.teleport(AngelsVsDemons.this.level(target.getLocation()));
+            }
          }
-      }).runTaskTimer(this, 0L, 4L);
+      }).runTaskTimer(this, 1L, 1L);
+   }
+
+   // same spot, without the look direction
+   private Location level(Location location) {
+      location.setYaw(0.0F);
+      location.setPitch(0.0F);
+      return location;
    }
 
    static void ringOfFire(Location center, double radius, int points) {
