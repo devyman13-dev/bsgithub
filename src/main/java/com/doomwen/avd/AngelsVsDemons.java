@@ -1134,6 +1134,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                return;
             }
 
+            if (this.age % 4 == 1) {
+               target.getWorld().spawnParticle(Particle.CLOUD, target.getLocation().add(0.0, 1.2, 0.0), 14, 0.7, 0.6, 0.7, 0.01, null, false);
+            }
+
             for (org.bukkit.entity.BlockDisplay part : fog) {
                part.teleport(AngelsVsDemons.this.level(target.getLocation()));
             }
