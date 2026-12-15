@@ -678,21 +678,26 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             hideFrom.hideEntity(this, cube);
          }
 
-         Bukkit.getScheduler().runTaskLater(this, () -> {
-            if (cube.isValid()) {
-               cube.setInterpolationDelay(0);
-               cube.setInterpolationDuration(10);
-               cube.setTransformation(
-                  new org.bukkit.util.Transformation(
-                     new org.joml.Vector3f(-side * size / 2.0F, 1.0F - size / 2.0F, -size / 2.0F),
-                     new org.joml.Quaternionf(),
-                     new org.joml.Vector3f(side * size, size, size),
-                     new org.joml.Quaternionf()
-                  )
-               );
-            }
-         }, 2L);
-         Bukkit.getScheduler().runTaskLater(this, cube::remove, lifeTicks);
+         // grow fast then ease into place, and shrink away at the end instead of popping out
+         Bukkit.getScheduler().runTaskLater(this, () -> this.glideBlock(cube, side, size * 0.75F, 4), 2L);
+         Bukkit.getScheduler().runTaskLater(this, () -> this.glideBlock(cube, side, size, 6), 6L);
+         Bukkit.getScheduler().runTaskLater(this, () -> this.glideBlock(cube, side, 0.01F, 6), Math.max(12L, lifeTicks - 6L));
+         Bukkit.getScheduler().runTaskLater(this, cube::remove, Math.max(12L, lifeTicks - 6L) + 7L);
+      }
+   }
+
+   private void glideBlock(org.bukkit.entity.BlockDisplay cube, float side, float size, int ticks) {
+      if (cube.isValid()) {
+         cube.setInterpolationDelay(0);
+         cube.setInterpolationDuration(ticks);
+         cube.setTransformation(
+            new org.bukkit.util.Transformation(
+               new org.joml.Vector3f(-side * size / 2.0F, 1.0F - size / 2.0F, -size / 2.0F),
+               new org.joml.Quaternionf(),
+               new org.joml.Vector3f(side * size, size, size),
+               new org.joml.Quaternionf()
+            )
+         );
       }
    }
 
