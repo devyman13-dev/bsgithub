@@ -43,6 +43,8 @@ hide_wings_with_elytra: true
 hide_own_head_piece: false
 # hide your own wings from yourself (others still see them)
 hide_own_wings: false
+# seconds your own wings, halo and horns stay hidden after a player fight (0 = never hide)
+combat_hide_seconds: 8
 # true = halo spins and bobs (sends constant updates to nearby players)
 halo_animation: false
 halo_scale: 0.45

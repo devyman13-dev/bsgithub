@@ -1172,6 +1172,20 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
+   // hitting or being hit by a player hides your own cosmetics for a few seconds
+   @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+   public void onCombat(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+      Object attacker = event.getDamager();
+      if (attacker instanceof org.bukkit.entity.Projectile projectile) {
+         attacker = projectile.getShooter();
+      }
+
+      if (this.cosmetics != null && event.getEntity() instanceof Player victim && attacker instanceof Player hitter && !hitter.equals(victim)) {
+         this.cosmetics.combat(victim);
+         this.cosmetics.combat(hitter);
+      }
+   }
+
    @EventHandler
    public void onDamage(EntityDamageEvent var1) {
       if (var1.getEntity() instanceof Player var2) {

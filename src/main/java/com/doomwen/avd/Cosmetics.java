@@ -141,6 +141,30 @@ final class Cosmetics {
       }
    }
 
+   void combat(Player player) {
+      this.s(player).combat = Math.max(0, this.pl.cfg.getInt("combat_hide_seconds", 8)) * 20;
+   }
+
+   // only the wearer's view changes; everyone else keeps seeing the cosmetics
+   private void updateOwnView(Player player, Cosmetics.S state) {
+      if (state.combat > 0) {
+         state.combat--;
+      }
+
+      for (Map.Entry<String, ItemDisplay> part : state.parts.entrySet()) {
+         boolean wing = !part.getKey().equals("head");
+         boolean hide = state.combat > 0
+            || this.pl.cfg.getBoolean(wing ? "hide_own_wings" : "hide_own_head_piece", false);
+         if (hide == player.canSee(part.getValue())) {
+            if (hide) {
+               player.hideEntity(this.pl, part.getValue());
+            } else {
+               player.showEntity(this.pl, part.getValue());
+            }
+         }
+      }
+   }
+
    private ItemDisplay spawnPiece(Player var1, String var2) {
       Location var3 = var1.getLocation().clone();
       var3.setYaw(0.0F);
@@ -307,6 +331,7 @@ final class Cosmetics {
       }
 
       if (!var3.equals("none")) {
+         this.updateOwnView(var1, var2);
          for (Entity var82 : new ArrayList<Entity>(var1.getPassengers())) {
             if (!var2.parts.containsValue(var82) && (var82.getScoreboardTags().contains("avd") || var82.getScoreboardTags().contains("avd_deco"))) {
                var82.remove();
@@ -596,6 +621,7 @@ final class Cosmetics {
       double wph = 0.0;
       int age;
       int still;
+      int combat;
       double seenYaw;
       double viewYaw = Double.NaN;
       double seenPitch;
