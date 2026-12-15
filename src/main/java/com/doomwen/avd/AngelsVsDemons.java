@@ -830,12 +830,15 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.sfx(var3, "entity.firework_rocket.twinkle", 2.0F, 0.8F);
          double var4 = this.d("divine_radius");
 
-         for (Player var7 : var1.getWorld().getPlayers()) {
-            if (var7 != var1 && !(var7.getLocation().distance(var1.getLocation()) > var4) && this.canHurt(var1, var7)) {
+         for (Entity near : var1.getWorld().getNearbyEntities(var1.getLocation(), var4, var4, var4)) {
+            if (near instanceof LivingEntity var7 && !(near instanceof org.bukkit.entity.ArmorStand) && var7 != var1
+               && !(var7.getLocation().distance(var1.getLocation()) > var4) && this.canHurt(var1, var7)) {
                var7.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, this.i("divine_blind") * 20, 0));
                var7.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, this.i("divine_slow") * 20, 1));
                this.blindEffect(var7, this.i("divine_blind") * 20);
-               this.notify(var7, "&f☀ &lBlinded by divine light");
+               if (var7 instanceof Player blinded) {
+                  this.notify(blinded, "&f☀ &lBlinded by divine light");
+               }
             }
          }
 
