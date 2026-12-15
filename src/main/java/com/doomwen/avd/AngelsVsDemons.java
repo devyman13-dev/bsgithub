@@ -602,12 +602,12 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       });
    }
 
-   private void lightPillar(Location target) {
+   private void lightPillar(Entity target) {
       // copy without the target's look direction, otherwise the pillar leans with it
-      Location var1 = target.clone();
+      Location var1 = target.getLocation().clone();
       var1.setYaw(0.0F);
       var1.setPitch(0.0F);
-      final float var2 = 3.0F;
+      final float var2 = (float)target.getWidth();
       final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
          var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(var2, 60.0F, var2)
       );
@@ -656,6 +656,44 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
          })
          .runTaskTimer(this, 0L, 1L);
+   }
+
+   // a glass block that grows from the caster out to the ability's radius.
+   // the second, mirrored copy makes it visible from inside as well
+   private void expandBlock(Location center, double radius, Material material, long lifeTicks, Player hideFrom) {
+      if (center.getWorld() == null) {
+         return;
+      }
+
+      Location origin = center.clone();
+      origin.setYaw(0.0F);
+      origin.setPitch(0.0F);
+      float size = (float)(radius * 2.0);
+
+      for (float side : new float[]{1.0F, -1.0F}) {
+         org.bukkit.entity.BlockDisplay cube = this.spawnGlow(
+            origin, material, new org.joml.Vector3f(0.0F, 1.0F, 0.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(side * 0.01F, 0.01F, 0.01F)
+         );
+         if (hideFrom != null) {
+            hideFrom.hideEntity(this, cube);
+         }
+
+         Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (cube.isValid()) {
+               cube.setInterpolationDelay(0);
+               cube.setInterpolationDuration(10);
+               cube.setTransformation(
+                  new org.bukkit.util.Transformation(
+                     new org.joml.Vector3f(-side * size / 2.0F, 1.0F - size / 2.0F, -size / 2.0F),
+                     new org.joml.Quaternionf(),
+                     new org.joml.Vector3f(side * size, size, size),
+                     new org.joml.Quaternionf()
+                  )
+               );
+            }
+         }, 2L);
+         Bukkit.getScheduler().runTaskLater(this, cube::remove, lifeTicks);
+      }
    }
 
    // dense dome of dust that grows from the caster out to the radius.
@@ -821,6 +859,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          }
 
          if (this.cfg.getBoolean("divine_burst", true)) {
+            this.expandBlock(var3, var4, Material.WHITE_STAINED_GLASS, 20L, null);
             this.expandParticles(var3, var4, Color.WHITE, this.cfg.getInt("burst_particles", 150));
          }
       }
@@ -835,7 +874,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.setCd(var1, "furyon", this.i("fury_duration"));
          this.cosmetics.spread(var1, 60);
          if (this.cfg.getBoolean("fury_pillar", true)) {
-            this.lightPillar(var1.getLocation());
+            this.lightPillar(var1);
          }
 
          this.furyAura(var1);
@@ -904,6 +943,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
                         if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
+                           AngelsVsDemons.this.expandBlock(
+                              var3, var4, Material.ORANGE_STAINED_GLASS, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10, null
+                           );
                            AngelsVsDemons.this.expandParticles(var3, var4, Color.fromRGB(255, 110, 0), AngelsVsDemons.this.cfg.getInt("burst_particles", 150) / 2);
                         }
                         if (AngelsVsDemons.this.cfg.getBoolean("hellfire_caster_overlay", false) && AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
@@ -1234,7 +1276,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   var7 = 0;
                   var11.getWorld().strikeLightningEffect(var11.getLocation());
                   if (this.cfg.getBoolean("fury_strike_pillar", true)) {
-                     this.lightPillar(var11.getLocation());
+                     this.lightPillar(var11);
                   }
                   var1.setDamage(var1.getDamage() + this.d("fury_strike_damage"));
                }
