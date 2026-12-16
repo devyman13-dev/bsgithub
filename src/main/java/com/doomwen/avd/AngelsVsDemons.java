@@ -1109,21 +1109,27 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          player.sendTitle("§x§D§8§E§0§E§8" + this.s("glyph_fog"), "", 0, ticks, 10);
       }
 
-      // a block of fog around the target that follows them, so it shows with particles turned off.
-      // the mirrored copy is what the blinded player sees from inside
-      final float size = 2.6F;
-      final org.bukkit.entity.BlockDisplay[] fog = new org.bukkit.entity.BlockDisplay[2];
+      // dense fog made of lots of tiny light gray concrete block displays. it works with particles off
+      final int count = Math.max(0, this.cfg.getInt("blind_fog_blocks", 60));
+      final org.bukkit.entity.BlockDisplay[] puffs = new org.bukkit.entity.BlockDisplay[count];
+      final double[][] offsets = new double[count][3];
+      final java.util.Random random = new java.util.Random();
+      final float height = (float)target.getHeight();
+      final double reach = Math.max(0.6, target.getWidth() * 1.1);
 
-      for (int i = 0; i < 2; i++) {
-         float side = i == 0 ? 1.0F : -1.0F;
-         fog[i] = this.spawnGlow(
-            this.level(target.getLocation()),
-            Material.LIGHT_GRAY_STAINED_GLASS,
-            new org.joml.Vector3f(-side * size / 2.0F, -0.2F, -size / 2.0F),
-            new org.joml.Quaternionf(),
-            new org.joml.Vector3f(side * size, size, size)
+      for (int i = 0; i < count; i++) {
+         double angle = random.nextDouble() * Math.PI * 2.0;
+         double distance = Math.sqrt(random.nextDouble()) * reach;
+         offsets[i] = new double[]{Math.cos(angle) * distance, random.nextDouble() * (height + 0.4) - 0.1, Math.sin(angle) * distance};
+         float size = 0.12F + random.nextFloat() * 0.16F;
+         puffs[i] = this.spawnGlow(
+            this.level(target.getLocation().add(offsets[i][0], offsets[i][1], offsets[i][2])),
+            Material.LIGHT_GRAY_CONCRETE,
+            new org.joml.Vector3f(-size / 2.0F, -size / 2.0F, -size / 2.0F),
+            new org.joml.Quaternionf().rotateXYZ(random.nextFloat() * 3.0F, random.nextFloat() * 3.0F, random.nextFloat() * 3.0F),
+            new org.joml.Vector3f(size, size, size)
          );
-         fog[i].setTeleportDuration(2);
+         puffs[i].setTeleportDuration(3);
       }
 
       (new BukkitRunnable() {
@@ -1131,8 +1137,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
          public void run() {
             if (this.age++ >= ticks || target.isDead() || !target.isValid() || !target.hasPotionEffect(PotionEffectType.BLINDNESS)) {
-               fog[0].remove();
-               fog[1].remove();
+               for (org.bukkit.entity.BlockDisplay puff : puffs) {
+                  puff.remove();
+               }
+
                this.cancel();
                return;
             }
@@ -1141,8 +1149,17 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                target.getWorld().spawnParticle(Particle.CLOUD, target.getLocation().add(0.0, 1.2, 0.0), 14, 0.7, 0.6, 0.7, 0.01, null, false);
             }
 
-            for (org.bukkit.entity.BlockDisplay part : fog) {
-               part.teleport(AngelsVsDemons.this.level(target.getLocation()));
+            // every few ticks the puffs drift to a new spot around the target
+            if (this.age % 3 == 0) {
+               for (int i = 0; i < puffs.length; i++) {
+                  offsets[i][0] += (random.nextDouble() - 0.5) * 0.25;
+                  offsets[i][1] += (random.nextDouble() - 0.4) * 0.2;
+                  offsets[i][2] += (random.nextDouble() - 0.5) * 0.25;
+                  offsets[i][0] = Math.max(-reach, Math.min(reach, offsets[i][0]));
+                  offsets[i][2] = Math.max(-reach, Math.min(reach, offsets[i][2]));
+                  offsets[i][1] = Math.max(-0.1, Math.min(height + 0.3, offsets[i][1]));
+                  puffs[i].teleport(AngelsVsDemons.this.level(target.getLocation().add(offsets[i][0], offsets[i][1], offsets[i][2])));
+               }
             }
          }
       }).runTaskTimer(this, 1L, 1L);

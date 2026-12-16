@@ -80,6 +80,8 @@ divine_cooldown: 20
 divine_blind: 3
 # true = a smite bolt (visual only) lands on players who get blinded
 divine_smite: true
+# number of tiny gray blocks in the fog around a blinded target (0 = none, lower = less lag)
+blind_fog_blocks: 60
 divine_slow: 5
 divine_radius: 5
 fury_cooldown: 60
