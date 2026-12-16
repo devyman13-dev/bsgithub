@@ -1101,7 +1101,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    // white smite bolt (no extra damage), a fog block around the target and, with the pack, fog on their screen
    private void blindEffect(final LivingEntity target, final int ticks) {
       if (this.cfg.getBoolean("divine_smite", true)) {
-         target.getWorld().strikeLightningEffect(target.getLocation());
+         final Location strike = target.getLocation();
+         this.smiteBolt(strike);
+         Bukkit.getScheduler().runTaskLater(this, () -> this.smiteBolt(strike), 3L);
+         this.sfx(strike, "entity.lightning_bolt.thunder", 1.0F, 1.6F);
       }
 
       if (target instanceof Player player && this.b("use_pack")) {
@@ -1163,6 +1166,55 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
          }
       }).runTaskTimer(this, 1L, 1L);
+   }
+
+   // thin jagged golden bolt from the sky down to the target, made of block displays (works with particles off)
+   private void smiteBolt(Location ground) {
+      World world = ground.getWorld();
+      if (world == null) {
+         return;
+      }
+
+      java.util.Random random = new java.util.Random();
+      int steps = 20;
+      double step = 1.3;
+      double[][] points = new double[steps + 1][3];
+      for (int i = 0; i <= steps; i++) {
+         double wobble = (double)i / steps;
+         points[i] = new double[]{(random.nextDouble() - 0.5) * 1.6 * wobble, i * step, (random.nextDouble() - 0.5) * 1.6 * wobble};
+      }
+
+      final java.util.List<org.bukkit.entity.BlockDisplay> parts = new java.util.ArrayList<>();
+      float width = 0.07F;
+      for (int i = 0; i < steps; i++) {
+         org.joml.Vector3f from = new org.joml.Vector3f((float)points[i][0], (float)points[i][1], (float)points[i][2]);
+         org.joml.Vector3f to = new org.joml.Vector3f((float)points[i + 1][0], (float)points[i + 1][1], (float)points[i + 1][2]);
+         org.joml.Vector3f direction = new org.joml.Vector3f(to).sub(from);
+         float length = direction.length();
+         org.joml.Quaternionf rotation = new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0.0F, 1.0F, 0.0F), direction.normalize());
+         // centre the thin block on the line instead of on its corner
+         org.joml.Vector3f shift = new org.joml.Vector3f(width / 2.0F, 0.0F, width / 2.0F);
+         rotation.transform(shift);
+         parts.add(
+            this.spawnGlow(
+               this.level(ground.clone().add(from.x, from.y, from.z)),
+               Material.YELLOW_CONCRETE,
+               shift.negate(),
+               rotation,
+               new org.joml.Vector3f(width, length + 0.04F, width)
+            )
+         );
+      }
+
+      for (int i = 0; i < 6; i++) {
+         world.spawnParticle(Particle.ELECTRIC_SPARK, ground.clone().add(0.0, 0.2, 0.0), 6, 0.3, 0.1, 0.3, 0.2, null, false);
+      }
+
+      Bukkit.getScheduler().runTaskLater(this, () -> {
+         for (org.bukkit.entity.BlockDisplay part : parts) {
+            part.remove();
+         }
+      }, 5L);
    }
 
    // same spot, without the look direction
