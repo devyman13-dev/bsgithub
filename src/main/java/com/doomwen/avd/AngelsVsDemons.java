@@ -583,6 +583,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       Location var1 = target.getLocation().clone();
       var1.setYaw(0.0F);
       var1.setPitch(0.0F);
+      if (this.b("use_pack") && this.cfg.getBoolean("lightning_model", true)) {
+         this.lightningStrike(var1);
+         return;
+      }
+
       final float var2 = (float)target.getWidth();
       final org.bukkit.entity.BlockDisplay var3 = this.spawnGlow(
          var1, Material.WHITE_STAINED_GLASS, new org.joml.Vector3f(-var2 / 2.0F, -2.0F, -var2 / 2.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(var2, 60.0F, var2)
@@ -1215,6 +1220,33 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             part.remove();
          }
       }, 5L);
+   }
+
+   // animated lightning strike drawn by the resource pack (two crossed quads, so it shows from every side)
+   private void lightningStrike(Location ground) {
+      World world = ground.getWorld();
+      if (world == null) {
+         return;
+      }
+
+      final float width = 3.5F;
+      final float height = 28.0F;
+      org.bukkit.entity.ItemDisplay bolt = world.spawn(ground, org.bukkit.entity.ItemDisplay.class, display -> {
+         display.setItemStack(modelItem(Material.FIRE_CHARGE, "avd:item/lightning_strike"));
+         display.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+         display.setTransformation(
+            new org.bukkit.util.Transformation(
+               new org.joml.Vector3f(0.0F, height / 2.0F, 0.0F),
+               new org.joml.Quaternionf(),
+               new org.joml.Vector3f(width, height, width),
+               new org.joml.Quaternionf()
+            )
+         );
+         display.setViewRange(2.0F);
+         display.setPersistent(false);
+         display.addScoreboardTag("avd");
+      });
+      Bukkit.getScheduler().runTaskLater(this, bolt::remove, 12L);
    }
 
    // same spot, without the look direction
