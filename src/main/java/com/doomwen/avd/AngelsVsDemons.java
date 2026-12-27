@@ -1093,7 +1093,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             var0.setItemStack(head);
             var0.setItemDisplayTransform(ItemDisplayTransform.HEAD);
             var0.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            var0.setTransformation(new Transformation(new org.joml.Vector3f(0.0F, 0.0F, 0.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.7F, 0.7F, 0.7F), new org.joml.Quaternionf()));
+            var0.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0.0F, 0.0F, 0.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.7F, 0.7F, 0.7F), new org.joml.Quaternionf()));
             var0.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
             var0.setGlowing(true);
             var0.setGlowColorOverride(Color.fromRGB(120, 230, 255));
