@@ -141,6 +141,30 @@ final class Cosmetics {
       }
    }
 
+   void combat(Player player) {
+      this.s(player).combat = Math.max(0, this.pl.cfg.getInt("combat_hide_seconds", 8)) * 20;
+   }
+
+   // only the wearer's view changes; everyone else keeps seeing the cosmetics
+   private void updateOwnView(Player player, Cosmetics.S state) {
+      if (state.combat > 0) {
+         state.combat--;
+      }
+
+      for (Map.Entry<String, ItemDisplay> part : state.parts.entrySet()) {
+         boolean wing = !part.getKey().equals("head");
+         boolean hide = state.combat > 0
+            || this.pl.cfg.getBoolean(wing ? "hide_own_wings" : "hide_own_head_piece", false);
+         if (hide == player.canSee(part.getValue())) {
+            if (hide) {
+               player.hideEntity(this.pl, part.getValue());
+            } else {
+               player.showEntity(this.pl, part.getValue());
+            }
+         }
+      }
+   }
+
    private ItemDisplay spawnPiece(Player var1, String var2) {
       Location var3 = var1.getLocation().clone();
       var3.setYaw(0.0F);
@@ -151,7 +175,7 @@ final class Cosmetics {
          var2x.setItemStack(var4);
          var2x.setItemDisplayTransform(ItemDisplayTransform.NONE);
          var2x.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(0.01F, 0.01F, 0.01F), new Quaternionf()));
-         var2x.setInterpolationDuration(var2.contains("_wing_") ? Math.max(2, var5) : var5);
+         var2x.setInterpolationDuration(var2.contains("_wing_") ? Math.max(0, Math.min(10, this.pl.cfg.getInt("wing_smoothing", 4))) : Math.max(0, Math.min(10, this.pl.cfg.getInt("head_smoothing", var5))));
          var2x.setPersistent(false);
          var2x.addScoreboardTag("avd");
          var2x.addScoreboardTag("avd_deco");
@@ -199,6 +223,7 @@ final class Cosmetics {
    private void build(Player var1, String var2) {
       Cosmetics.S var3 = this.s(var1);
       var3.age = 0;
+      var3.still = 0;
       String var4 = var2.startsWith("angel") ? "angel" : "demon";
       ItemDisplay var5 = this.spawnPiece(var1, var4.equals("angel") ? "avd:item/halo" : "avd:item/horns");
       if (this.pl.cfg.getBoolean("hide_own_head_piece", true)) {
@@ -306,6 +331,7 @@ final class Cosmetics {
       }
 
       if (!var3.equals("none")) {
+         this.updateOwnView(var1, var2);
          for (Entity var82 : new ArrayList<Entity>(var1.getPassengers())) {
             if (!var2.parts.containsValue(var82) && (var82.getScoreboardTags().contains("avd") || var82.getScoreboardTags().contains("avd_deco"))) {
                var82.remove();
@@ -372,6 +398,19 @@ final class Cosmetics {
          var2.age++;
          double var25 = Math.min(1.0, var2.age / 12.0);
          double var27 = Math.max(0.02, 1.0 - (1.0 - var25) * (1.0 - var25) * (1.0 - var25));
+         // once a player has held the same pose for a while, there is nothing to update
+         boolean moved = Math.abs(wrap(var84 - var2.seenYaw)) > 0.5 || Math.abs(var7 - var2.seenPitch) > 0.5
+            || Math.abs(wrap(var86 - var2.seenBody)) > 0.5 || var1.isSneaking() != var2.seenSneak;
+         if (moved) {
+            var2.seenYaw = var84;
+            var2.seenPitch = var7;
+            var2.seenBody = var86;
+            var2.seenSneak = var1.isSneaking();
+            var2.still = 0;
+         } else if (++var2.still > 30 && !this.wingsFlap && !this.pl.cfg.getBoolean("halo_animation", false)) {
+            return;
+         }
+
          boolean var29 = this.pl.isAngel(var1);
          boolean haloAnimated = this.pl.cfg.getBoolean("halo_animation", false);
          ItemDisplay var30 = var2.parts.get("head");
@@ -501,7 +540,9 @@ final class Cosmetics {
                var21 = 0.0;
             }
 
-            double[] var53 = qaxis('y', var52 ? -var84 : -(var86 - (this.wingsRigid ? 0.0 : var2.lag)));
+            // turns arrive unevenly (none one tick, two the next), so ease toward the view direction
+            var2.viewYaw = Double.isNaN(var2.viewYaw) ? var84 : wrap(var2.viewYaw + wrap(var84 - var2.viewYaw) * 0.5);
+            double[] var53 = qaxis('y', var52 ? -var2.viewYaw : -(var86 - (this.wingsRigid ? 0.0 : var2.lag)));
             double[] var54 = new double[]{0.0, 0.0, 0.0};
             double[] var55 = qaxis('x', 28.0 * var23);
             double var56 = this.pl.d("wing_scale") * var27;
@@ -526,17 +567,17 @@ final class Cosmetics {
 
                double[] var93 = new double[]{var66 * var58[0], var58[1], var58[2]};
                double[] var71 = new double[]{var66 * var59[0], var59[1], var59[2]};
-               double[] var94 = new double[]{var66 * 0.13, -0.47 + 0.079 * var23, -0.15 - 0.015 * var23};
+               double[] var94 = new double[]{var66 * 0.13, -0.47 + this.pl.cfg.getDouble("wings_height", -0.3) + 0.079 * var23, -0.15 - 0.015 * var23};
                ItemDisplay var73 = var2.parts.get(var67 + "i");
                ItemDisplay var74 = var2.parts.get(var67 + "o");
-               if (var73 != null && this.t % 2L == 0L) {
+               if (var73 != null) {
                   pose(var73, var53, var54, var94, var68, var56, var93);
                }
 
                double[] var75 = qrot(var68, new double[]{var56 * (var71[0] - var93[0]), var56 * (var71[1] - var93[1]), var56 * (var71[2] - var93[2])});
                double[] var76 = new double[]{var94[0] + var75[0], var94[1] + var75[1], var94[2] + var75[2]};
                double[] var77 = qmul(var68, var69);
-               if (var74 != null && this.t % 2L == 0L) {
+               if (var74 != null) {
                   pose(var74, var53, var54, var76, var77, var56, var71);
                }
 
@@ -579,6 +620,13 @@ final class Cosmetics {
       double wam = 0.0;
       double wph = 0.0;
       int age;
+      int still;
+      int combat;
+      double seenYaw;
+      double viewYaw = Double.NaN;
+      double seenPitch;
+      double seenBody;
+      boolean seenSneak;
       int swing;
       int spread;
       int burst;

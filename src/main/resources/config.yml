@@ -31,7 +31,7 @@ glyph_fire: ""
 wings: true
 # true = wings always sit straight behind where you are facing
 # false = wings follow your body (vanilla body turning) and swing/bank when you turn
-wings_follow_view: false
+wings_follow_view: true
 # true = wings beat when falling/flying/using abilities and flap now and then (idle_flap)
 # false = wings stay still
 wings_flap: false
@@ -43,13 +43,21 @@ hide_wings_with_elytra: true
 hide_own_head_piece: false
 # hide your own wings from yourself (others still see them)
 hide_own_wings: false
+# seconds your own wings, halo and horns stay hidden after a player fight (0 = never hide)
+combat_hide_seconds: 0
 # true = halo spins and bobs (sends constant updates to nearby players)
 halo_animation: false
 halo_scale: 0.45
 horns_scale: 0.6
+# moves the wings up or down your back, in blocks (negative = lower, 0 = the old height)
+wings_height: -0.3
 wing_scale: 0.35
 # client-side smoothing in ticks (1 = tightest, 2 = softer)
 deco_smoothing: 1
+# halo and horn smoothness: 0 = snaps, 2-3 = smooth, higher = smoother but trails behind your head
+head_smoothing: 2
+# wing smoothness: 1 = tightest, 3 = smooth, higher = smoother but trails behind you
+wing_smoothing: 4
 # how often (in ticks) wings/halo/horns send position updates. 0 = automatic (matches deco_smoothing, max 3).
 # higher = less lag for everyone, slightly less snappy. 1 = every tick
 cosmetics_update_interval: 1
@@ -70,6 +78,10 @@ demon_icon: "&cDemon"
 healthboost: 2
 divine_cooldown: 20
 divine_blind: 3
+# true = a smite bolt (visual only) lands on players who get blinded
+divine_smite: true
+# number of tiny gray blocks in the fog around a blinded target (0 = none, lower = less lag)
+blind_fog_blocks: 60
 divine_slow: 5
 divine_radius: 5
 fury_cooldown: 60
@@ -83,6 +95,12 @@ blade_flash_hits: 10
 # damage multiplier on a player turned into a statue (0.8 = takes 20% less, 0.2 = takes only 20%)
 statue_damage_multiplier: 0.8
 
+# soul splitter: a player hit by the angelic blade becomes a spectator soul and their body stays as a zombie
+# with their gear. right click the body to get back in. damage dealt to the body carries over to you
+soul_split: true
+# seconds before the soul is pulled back into the body by itself
+soul_split_seconds: 15
+
 # ---- demon ----
 strength: 2
 fireball_cooldown: 60
@@ -94,15 +112,24 @@ hellfire_duration: 2
 hellfire_radius: 10
 hellfire_damage: 0.5
 # particles per pulse in the hellfire dome (higher = denser, heavier on clients)
-hellfire_particles: 100
+hellfire_particles: 80
+# animated flames standing around the edge of hellfire (needs the resource pack, 0 = none)
+hellfire_ring_flames: 32
+
+# red dust and low flames on the floor inside the circle (0 = off). particles only
+hellfire_floor_particles: 40
 # expanding orange glass block for hellfire (0 = off, 1 = on)
-hellfire_plates: 1
-# true = the demon who casts hellfire cannot see the shards (keeps their screen clear). false = everyone sees them
-hellfire_hide_from_caster: false
-# expanding white glass block for Divine Light (turn off with false)
+hellfire_plates: 0
+# expanding white particle dome for Divine Light (turn off with false)
 divine_burst: true
+# size of the expanding dome for Divine Light and Hellfire (lower = less lag)
+burst_particles: 150
 # tall white pillar of light for Angel Fury
+# true = Angel Fury makes you glow (a white outline others can see, even through walls)
+fury_glow: true
 fury_pillar: true
+# true = Angel Fury lightning is the animated texture from the resource pack (falls back to glass without the pack)
+lightning_model: true
 # pillar of light also appears on the enemy every time Angel Fury lands its strike (see fury_strike_every)
 fury_strike_pillar: true
 # show the fire screen overlay to the demon who cast hellfire
@@ -119,3 +146,6 @@ max_souls: 20
 soul_duration: 4
 # souls gained for killing a mob (not a player) while holding the Demonic Blade. 0 = off
 soul_per_mob_kill: 1
+
+# when an angel dies they choose in a menu: stay an angel or become a demon (false = always become a demon)
+death_choice: true
