@@ -555,21 +555,21 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    void ability1(Player var1) {
-      if (!this.isStatue(var1)) {
+      if (!this.isStatue(var1) && !this.isStunned(var1)) {
          if (this.getLevel(var1) < this.i("level_ability1")) {
             this.notify(var1, "&c\ud83d\udd12 Reach level " + this.i("level_ability1") + " to unlock this ability");
          } else {
             if (this.isAngel(var1)) {
                this.divineLight(var1);
             } else {
-               this.fireball(var1);
+               this.hellChains(var1);
             }
          }
       }
    }
 
    void ability2(Player var1) {
-      if (!this.isStatue(var1)) {
+      if (!this.isStatue(var1) && !this.isStunned(var1)) {
          if (this.getLevel(var1) < this.i("level_ability2")) {
             this.notify(var1, "&c\ud83d\udd12 Reach level " + this.i("level_ability2") + " to unlock this ability");
          } else {
@@ -893,6 +893,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                var7.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, this.i("divine_blind") * 20, 0));
                var7.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, this.i("divine_slow") * 20, 1));
                this.blindEffect(var7, this.i("divine_blind") * 20);
+               this.prop("avd:divine_light", () -> var7.getLocation().add(0.0, var7.getHeight() - 0.2, 0.0), 1.0F,
+                  this.i("divine_blind") * 20, () -> var7.isValid() && !var7.isDead());
                if (var7 instanceof Player blinded) {
                   this.notify(blinded, "&f☀ &lBlinded by divine light");
                }
@@ -918,6 +920,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.setCd(var1, "fury", this.i("fury_cooldown"));
          this.setCd(var1, "furyon", this.i("fury_duration"));
          this.cosmetics.spread(var1, 60);
+         this.prop("avd:angel_fury", () -> var1.getLocation().add(0.0, 1.0, 0.0), 1.0F, this.i("fury_duration") * 20,
+            () -> var1.isOnline() && !var1.isDead());
          if (this.cfg.getBoolean("fury_pillar", true)) {
             this.lightPillar(var1);
          }
@@ -937,35 +941,179 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
-   private void fireball(Player var1) {
-      int var2 = this.cd(var1, "fireball");
-      if (var2 > 0) {
-         this.notify(var1, "&c\ud83d\udd25 Fireball &7on cooldown &c" + var2 + "s");
-      } else {
-         this.setCd(var1, "fireball", this.i("fireball_cooldown"));
-         this.cosmetics.spread(var1, 18);
-         final LargeFireball var3 = (LargeFireball)var1.launchProjectile(LargeFireball.class);
-         var3.setVelocity(var1.getLocation().getDirection().multiply(this.d("fireball_speed")));
-         if (this.b("fireball_model") && this.b("use_pack")) {
-            var3.setDisplayItem(modelItem(Material.FIRE_CHARGE, "avd:item/animated_fire"));
-         }
-
-         this.fireballs.put(var3.getUniqueId(), var1.getUniqueId());
-         this.sfx(var1.getLocation(), "entity.ghast.shoot", 2.0F, 0.8F);
-         (new BukkitRunnable() {
-            int n = 0;
-
-            public void run() {
-               if (this.n++ <= 200 && !var3.isDead() && var3.isValid()) {
-                  var3.getWorld().spawnParticle(Particle.FLAME, var3.getLocation(), 3, 0.15, 0.15, 0.15, 0.0, null, false);
-
-                  AngelsVsDemons.dust(var3.getLocation(), 173, 40, 0, 2.0F);
-               } else {
-                  this.cancel();
-               }
-            }
-         }).runTaskTimer(this, 0L, 2L);
+   // shows one ability model: follows "where" for "ticks", or until "alive" turns false
+   private void prop(String model, java.util.function.Supplier<Location> where, float scale, int ticks, java.util.function.BooleanSupplier alive) {
+      if (!this.b("use_pack")) {
+         return;
       }
+
+      Location start = this.level(where.get());
+      if (start.getWorld() == null) {
+         return;
+      }
+
+      org.bukkit.entity.ItemDisplay display = start.getWorld().spawn(start, org.bukkit.entity.ItemDisplay.class, d -> {
+         d.setItemStack(modelItem(Material.FIRE_CHARGE, model));
+         d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+         d.setTransformation(
+            new org.bukkit.util.Transformation(
+               new org.joml.Vector3f(), new org.joml.Quaternionf(), new org.joml.Vector3f(scale, scale, scale), new org.joml.Quaternionf()
+            )
+         );
+         d.setTeleportDuration(2);
+         d.setViewRange(2.0F);
+         d.setPersistent(false);
+         d.addScoreboardTag("avd");
+      });
+      (new BukkitRunnable() {
+         int age = 0;
+
+         public void run() {
+            if (this.age++ >= ticks || !display.isValid() || !alive.getAsBoolean()) {
+               display.remove();
+               this.cancel();
+               return;
+            }
+
+            display.teleport(AngelsVsDemons.this.level(where.get()));
+         }
+      }).runTaskTimer(this, 1L, 1L);
+   }
+
+   // the animated wrap from the Hell Chains datapack, played on the stunned target
+   private void chainGrab(LivingEntity target, int ticks) {
+      if (!this.b("use_pack")) {
+         return;
+      }
+
+      ItemStack item = modelItem(Material.STICK, "hellchains:grab");
+      Location start = this.level(target.getLocation());
+      org.bukkit.entity.ItemDisplay chains = start.getWorld().spawn(start, org.bukkit.entity.ItemDisplay.class, d -> {
+         d.setItemStack(item);
+         d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.FIXED);
+         d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+         d.setTeleportDuration(2);
+         d.setPersistent(false);
+         d.addScoreboardTag("avd");
+      });
+      (new BukkitRunnable() {
+         int age = 0;
+
+         public void run() {
+            if (this.age++ >= ticks || !chains.isValid() || !target.isValid() || target.isDead()) {
+               chains.remove();
+               this.cancel();
+               return;
+            }
+
+            // twice the datapack's speed, so the wrap finishes within a short stun
+            if (this.age <= 20) {
+               ItemMeta meta = item.getItemMeta();
+               org.bukkit.inventory.meta.components.CustomModelDataComponent data = meta.getCustomModelDataComponent();
+               data.setFloats(List.of((float)(this.age * 2)));
+               meta.setCustomModelDataComponent(data);
+               item.setItemMeta(meta);
+               chains.setItemStack(item);
+            }
+
+            chains.teleport(AngelsVsDemons.this.level(target.getLocation()));
+         }
+      }).runTaskTimer(this, 1L, 1L);
+   }
+
+   // player id -> {when movement locks, when the stun ends}
+   private final Map<UUID, long[]> stuns = new HashMap<>();
+
+   private boolean isStunned(Player player) {
+      long[] stun = this.stuns.get(player.getUniqueId());
+      return stun != null && System.currentTimeMillis() < stun[1];
+   }
+
+   private void stun(LivingEntity target, int seconds) {
+      target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, seconds * 20, 9));
+      this.chainGrab(target, seconds * 20 + 10);
+      if (target instanceof Player player) {
+         // half a second of free movement first, so the pull can land
+         long now = System.currentTimeMillis();
+         this.stuns.put(player.getUniqueId(), new long[]{now + 500L, now + 500L + seconds * 1000L});
+         player.sendTitle(c("&c&lSTUNNED"), "", 0, seconds * 20, 5);
+      }
+   }
+
+   @EventHandler
+   public void onStunMove(org.bukkit.event.player.PlayerMoveEvent event) {
+      long[] stun = this.stuns.get(event.getPlayer().getUniqueId());
+      long now = System.currentTimeMillis();
+      if (stun == null || now < stun[0] || now >= stun[1]) {
+         return;
+      }
+
+      // can still look around and fall, but not walk or jump
+      Location from = event.getFrom();
+      Location to = event.getTo();
+      if (to.getX() != from.getX() || to.getZ() != from.getZ() || to.getY() > from.getY()) {
+         Location held = from.clone();
+         held.setY(Math.min(from.getY(), to.getY()));
+         held.setYaw(to.getYaw());
+         held.setPitch(to.getPitch());
+         event.setTo(held);
+      }
+   }
+
+   // no pearls, bows or other items while stunned
+   @EventHandler(priority = org.bukkit.event.EventPriority.LOWEST)
+   public void onStunUse(PlayerInteractEvent event) {
+      if (this.isStunned(event.getPlayer())) {
+         event.setCancelled(true);
+      }
+   }
+
+   // pulls the first enemy in the line of sight to the caster and slows them
+   private void hellChains(Player caster) {
+      int left = this.cd(caster, "chains");
+      if (left > 0) {
+         this.notify(caster, "&c\u26d3 Hell Chains &7on cooldown &c" + left + "s");
+         return;
+      }
+
+      this.setCd(caster, "chains", this.cfg.getInt("chains_cooldown", 30));
+      this.cosmetics.spread(caster, 18);
+      double range = this.cfg.getDouble("chains_range", 12.0);
+      Location eye = caster.getEyeLocation();
+      Vector look = eye.getDirection();
+      // stops at walls, and never grabs statues, spectators or protected players
+      org.bukkit.util.RayTraceResult hit = caster.getWorld().rayTrace(
+         eye, look, range, org.bukkit.FluidCollisionMode.NEVER, true, 0.5,
+         e -> e instanceof LivingEntity && !e.equals(caster) && !(e instanceof org.bukkit.entity.ArmorStand)
+            && !(e instanceof Player p && (p.getGameMode() == GameMode.SPECTATOR || !this.pvp))
+            && !this.isStatue(e) && this.canHurt(caster, e)
+      );
+      LivingEntity target = hit != null && hit.getHitEntity() instanceof LivingEntity living ? living : null;
+      double length = hit != null ? hit.getHitPosition().distance(eye.toVector()) : range;
+      for (double d = 1.0; d < length; d += 0.3) {
+         Location link = eye.clone().add(look.clone().multiply(d)).add(0.0, -0.3, 0.0);
+         dust(link, 60, 60, 65, 1.2F);
+         if ((int)(d / 0.3) % 3 == 0) {
+            caster.getWorld().spawnParticle(Particle.FLAME, link, 1, 0.0, 0.0, 0.0, 0.0, null, false);
+         }
+      }
+
+      this.sfx(caster.getLocation(), "block.chain.place", 2.0F, 0.6F);
+      if (target == null) {
+         return;
+      }
+
+      target.damage(this.cfg.getDouble("chains_damage", 4.0), caster);
+      Vector pull = caster.getLocation().toVector().subtract(target.getLocation().toVector());
+      double distance = pull.length();
+      if (distance > 1.5) {
+         Vector velocity = pull.normalize().multiply(Math.min(1.8, distance * 0.17));
+         velocity.setY(Math.min(0.8, velocity.getY() + 0.35));
+         target.setVelocity(velocity);
+      }
+
+      this.stun(target, this.cfg.getInt("chains_stun", 2));
+      this.sfx(target.getLocation(), "block.chain.break", 2.0F, 0.7F);
    }
 
    private void hellfire(final Player var1) {
@@ -993,6 +1141,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
                         AngelsVsDemons.this.fireRing(var3, var4, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10);
+                        float size = (float)AngelsVsDemons.this.cfg.getDouble("hellfire_model_scale", 4.0);
+                        // lift it so the bottom of the model sits on the ground
+                        AngelsVsDemons.this.prop("avd:hellfire", () -> var3.clone().add(0.0, 1.49 * size, 0.0), size,
+                           AngelsVsDemons.this.i("hellfire_duration") * 20 + 10, () -> true);
                         if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
                            AngelsVsDemons.this.expandBlock(
                               var3, var4, Material.ORANGE_STAINED_GLASS, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10, null
@@ -1035,7 +1187,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void bladePrimary(final Player var1) {
-      if (!this.isStatue(var1)) {
+      if (!this.isStatue(var1) && !this.isStunned(var1)) {
          if (this.isAngel(var1)) {
             int var2 = this.cd(var1, "statue");
             if (var2 > 0) {
@@ -1056,6 +1208,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
             this.setCd(var1, "skulls", this.i("skull_cooldown"));
             this.cosmetics.spread(var1, 20);
+            this.prop("avd:skull_volley", () -> var1.getLocation().add(0.0, 2.4, 0.0), 1.0F, 30, () -> var1.isOnline() && !var1.isDead());
             (new BukkitRunnable() {
                int n = 0;
 
@@ -1086,7 +1239,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void bladeSecondary(Player var1) {
-      if (!this.isStatue(var1) && !this.isAngel(var1)) {
+      if (!this.isStatue(var1) && !this.isStunned(var1) && !this.isAngel(var1)) {
          int var2 = this.soulCount(var1.getUniqueId());
          if (var2 <= 0) {
             this.notify(var1, "&5☠ You have no souls");
@@ -1102,6 +1255,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
             var1.setHealth(Math.min(var5, var1.getHealth() + var3));
             this.clearSouls(var1.getUniqueId());
+            this.prop("avd:soul_consume", () -> var1.getLocation().add(0.0, 1.0, 0.0), 1.0F, 20, () -> var1.isOnline() && !var1.isDead());
             this.sfx(var1.getLocation(), "entity.wither.ambient", 1.5F, 1.5F);
             var1.getWorld().spawnParticle(Particle.HEART, var1.getLocation().add(0.0, 1.0, 0.0), 12, 0.5, 0.5, 0.5, 0.0, null, true);
             this.soulSpiral(var1);
@@ -1112,6 +1266,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    private void statue(LivingEntity var1) {
       final int var2 = this.i("blade_statue_time");
+      final Location feet = var1.getLocation();
+      Bukkit.getScheduler().runTask(this, () -> this.prop("avd:statue", () -> feet.clone().add(0.0, 0.84, 0.0), 1.5F,
+         Math.max(var2, this.cfg.getInt("soul_split_seconds", 15)) * 20,
+         () -> var1 instanceof Player p ? this.isStatue(p) : var1.isValid() && var1.hasPotionEffect(PotionEffectType.SLOWNESS)));
       // soul splitter: the hit player becomes a spectator soul, their body stays as a zombie with their gear
       if (var1 instanceof Player sp && this.cfg.getBoolean("soul_split", true) && sp.getGameMode() != GameMode.SPECTATOR && !this.split.active(sp)) {
          this.sfx(var1.getLocation(), "block.stone.break", 2.0F, 0.6F);
@@ -1458,7 +1616,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       if (var2 == Action.LEFT_CLICK_AIR || var2 == Action.LEFT_CLICK_BLOCK) {
          this.cosmetics.swing(var1.getPlayer());
       } else if (var2 == Action.RIGHT_CLICK_AIR || var2 == Action.RIGHT_CLICK_BLOCK) {
-         if (var1.getHand() == EquipmentSlot.HAND) {
+         if (var1.getHand() == EquipmentSlot.HAND && !this.isStunned(var1.getPlayer())) {
             Player var3 = var1.getPlayer();
             ItemStack var4 = var1.getItem();
             if (var4 != null) {
@@ -1530,7 +1688,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
       if (var1 instanceof EntityDamageByEntityEvent var9 && var9.getDamager() instanceof Player var10) {
          Entity var11 = var1.getEntity();
-         if (this.cd(var10, "frozen") > 0) {
+         if (this.cd(var10, "frozen") > 0 || this.isStunned(var10)) {
             var1.setCancelled(true);
          } else if (this.wrongBlade(var10, var10.getInventory().getItemInMainHand())) {
             var1.setCancelled(true);
@@ -1671,6 +1829,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       this.souls.remove(var3);
       this.soulTimes.remove(var3);
       this.cds.remove(var3);
+      this.stuns.remove(var3);
       Player var4 = var2.getKiller();
       if (var4 != null && var4 != var2) {
          if (this.getLevel(var4) < this.i("max_level")) {
@@ -1804,6 +1963,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       for (Player var5 : Bukkit.getOnlinePlayers()) {
          int var3 = this.getLevel(var5);
          if (this.isAngel(var5)) {
+            int speed = this.cfg.getInt("angel_speed", 2);
+            if (speed > 0) {
+               var5.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, speed - 1));
+            }
             if (var3 >= this.i("level_passive2")) {
                var5.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, this.i("healthboost") - 1));
             }
@@ -1822,7 +1985,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          boolean var3 = this.b("use_pack");
          String var4 = var3 ? "&f" + this.s("ico_divine") : "&f☀ ᴅɪᴠɪɴᴇ";
          String var5 = var3 ? "&f" + this.s("ico_fury") : "&e⚡ ꜰᴜʀʏ";
-         String var6 = var3 ? "&f" + this.s("ico_fireball") : "&c\ud83d\udd25 ꜰɪʀᴇʙᴀʟʟ";
+         String var6 = "&c\u26d3 ᴄʜᴀɪɴs";
          String var7 = var3 ? "&f" + this.s("ico_hellfire") : "&4\ud83d\udd25 ʜᴇʟʟꜰɪʀᴇ";
          StringBuilder var8 = new StringBuilder();
          if (this.isAngel(var1)) {
@@ -1837,7 +2000,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          } else {
             var8.append(this.s("demon_icon")).append(" &7Lv &f").append(var2);
             if (var2 >= this.i("level_ability1")) {
-               var8.append(" &8| ").append(var6).append(" ").append(this.cdText(var1, "fireball"));
+               var8.append(" &8| ").append(var6).append(" ").append(this.cdText(var1, "chains"));
             }
 
             if (var2 >= this.i("level_ability2")) {
@@ -1968,7 +2131,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   "&6Your current level: " + var18,
                   "&7------------------------------",
                   "&aLevel " + this.i("level_passive1") + ": &cNo Fire Damage",
-                  "&aLevel " + this.i("level_ability1") + ": &cFireball",
+                  "&aLevel " + this.i("level_ability1") + ": &cHell Chains",
                   "&aLevel " + this.i("level_ability2") + ": &cHellfire",
                   "&aLevel " + this.i("level_passive2") + ": &cStrength " + this.i("strength")
                )) {

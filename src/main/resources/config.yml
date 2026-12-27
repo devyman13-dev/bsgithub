@@ -75,6 +75,8 @@ angel_icon: "&fAngel"
 demon_icon: "&cDemon"
 
 # ---- angel ----
+# speed level angels always have (0 = off)
+angel_speed: 2
 healthboost: 2
 divine_cooldown: 20
 divine_blind: 3
@@ -103,6 +105,14 @@ soul_split_seconds: 15
 
 # ---- demon ----
 strength: 2
+# hell chains: range in blocks, damage (4 = 2 hearts), cooldown in seconds
+chains_range: 12
+chains_damage: 4
+# seconds the target is stunned
+chains_stun: 2
+# size of the Hellfire model
+hellfire_model_scale: 4.0
+chains_cooldown: 30
 fireball_cooldown: 60
 fireball_speed: 1.5
 fireball_power: 2.1
