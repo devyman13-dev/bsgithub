@@ -26,6 +26,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 public final class SoulSplit implements Listener {
    private static final class Split {
       Zombie body;
+      org.bukkit.entity.ItemDisplay statue;
       GameMode mode;
       BukkitRunnable task;
    }
@@ -58,8 +59,7 @@ public final class SoulSplit implements Listener {
          z.setRemoveWhenFarAway(false);
          z.setCanPickupItems(false);
          z.setShouldBurnInDay(false);
-         z.setCustomName(p.getName());
-         z.setCustomNameVisible(true);
+         z.setInvisible(true);
          z.addScoreboardTag("avd");
          double max = p.getAttribute(Attribute.MAX_HEALTH).getValue();
          z.getAttribute(Attribute.MAX_HEALTH).setBaseValue(max);
@@ -74,6 +74,17 @@ public final class SoulSplit implements Listener {
             z.getEquipment().setDropChance(slot, 0.0F);
          }
       });
+      if (this.pl.b("use_pack")) {
+         Location sl = loc.clone().add(0.0, -0.5, 0.0);
+         sl.setPitch(0.0F);
+         s.statue = loc.getWorld().spawn(sl, org.bukkit.entity.ItemDisplay.class, d -> {
+            d.setItemStack(AngelsVsDemons.modelItem(org.bukkit.Material.STONE, "avd:item/statue"));
+            d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.HEAD);
+            d.setPersistent(false);
+            d.addScoreboardTag("avd");
+         });
+      }
+
       this.splits.put(p.getUniqueId(), s);
       this.pending.put(p.getUniqueId(), s.mode);
       p.setGameMode(GameMode.SPECTATOR);
@@ -117,6 +128,10 @@ public final class SoulSplit implements Listener {
       Location at = s.body.isValid() ? s.body.getLocation() : p.getLocation();
       double hp = s.body.isValid() ? s.body.getHealth() : p.getHealth();
       s.body.remove();
+      if (s.statue != null) {
+         s.statue.remove();
+      }
+
       p.setGameMode(s.mode);
       p.teleport(at);
       p.setHealth(Math.max(0.5, Math.min(p.getAttribute(Attribute.MAX_HEALTH).getValue(), hp)));
@@ -132,6 +147,9 @@ public final class SoulSplit implements Listener {
          } else {
             Split s = this.splits.remove(id);
             s.body.remove();
+            if (s.statue != null) {
+               s.statue.remove();
+            }
          }
       }
    }
@@ -180,6 +198,10 @@ public final class SoulSplit implements Listener {
          s.task.cancel();
       }
 
+      if (s.statue != null) {
+         s.statue.remove();
+      }
+
       Location at = e.getEntity().getLocation();
       p.setGameMode(s.mode);
       p.teleport(at);
@@ -196,6 +218,9 @@ public final class SoulSplit implements Listener {
          }
 
          s.body.remove();
+         if (s.statue != null) {
+            s.statue.remove();
+         }
       }
    }
 
