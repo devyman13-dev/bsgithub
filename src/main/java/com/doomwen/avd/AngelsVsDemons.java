@@ -936,6 +936,23 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.sfx(var3, "block.portal.trigger", 1.0F, 0.6F);
          final int var6 = this.i("hellfire_charge") * 10;
          final int var7 = this.i("hellfire_duration") * 4;
+         final Runnable ignite = () -> {
+            this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
+            this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
+            this.fireRing(var3, var4, this.i("hellfire_duration") * 20 + 10);
+            if (this.cfg.getInt("hellfire_plates", 1) > 0) {
+               this.expandBlock(
+                  var3, var4, Material.ORANGE_STAINED_GLASS, this.i("hellfire_duration") * 20 + 10, null
+               );
+            }
+            if (this.cfg.getBoolean("hellfire_caster_overlay", false) && this.b("use_pack") && var1.isOnline()) {
+               var1.sendTitle("§f" + this.s("glyph_fire"), "", 0, this.i("hellfire_duration") * 20, 10);
+            }
+         };
+         if (var6 <= 0) {
+            ignite.run();
+         }
+
          (new BukkitRunnable() {
                int k = 1;
                int pulse = 0;
@@ -946,17 +963,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      AngelsVsDemons.ring(var3, var4 * (1.0 - (double)this.k / var6) + 0.5, 30, 200, 30, 0, 1.4F);
                      this.k++;
                      if (this.k > var6) {
-                        AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
-                        AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
-                        AngelsVsDemons.this.fireRing(var3, var4, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10);
-                        if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
-                           AngelsVsDemons.this.expandBlock(
-                              var3, var4, Material.ORANGE_STAINED_GLASS, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10, null
-                           );
-                        }
-                        if (AngelsVsDemons.this.cfg.getBoolean("hellfire_caster_overlay", false) && AngelsVsDemons.this.b("use_pack") && var1.isOnline()) {
-                           var1.sendTitle("§f" + AngelsVsDemons.this.s("glyph_fire"), "", 0, AngelsVsDemons.this.i("hellfire_duration") * 20, 10);
-                        }
+                        ignite.run();
                      }
                   } else if (this.wait-- <= 0) {
                      this.wait = 1;

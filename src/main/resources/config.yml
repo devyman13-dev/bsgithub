@@ -107,7 +107,7 @@ fireball_cooldown: 60
 fireball_speed: 1.5
 fireball_power: 2.1
 hellfire_cooldown: 60
-hellfire_charge: 1
+hellfire_charge: 0
 hellfire_duration: 2
 hellfire_radius: 10
 hellfire_damage: 0.5
