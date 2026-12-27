@@ -545,8 +545,17 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
+   // frozen by the statue ability, or the body / soul of a soul split
+   boolean isStatue(Entity entity) {
+      if (entity instanceof Player player) {
+         return this.cd(player, "frozen") > 0 || this.split.active(player);
+      }
+
+      return this.split.isBody(entity);
+   }
+
    void ability1(Player var1) {
-      if (this.cd(var1, "frozen") <= 0) {
+      if (!this.isStatue(var1)) {
          if (this.getLevel(var1) < this.i("level_ability1")) {
             this.notify(var1, "&c\ud83d\udd12 Reach level " + this.i("level_ability1") + " to unlock this ability");
          } else {
@@ -560,7 +569,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    void ability2(Player var1) {
-      if (this.cd(var1, "frozen") <= 0) {
+      if (!this.isStatue(var1)) {
          if (this.getLevel(var1) < this.i("level_ability2")) {
             this.notify(var1, "&c\ud83d\udd12 Reach level " + this.i("level_ability2") + " to unlock this ability");
          } else {
@@ -1026,7 +1035,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void bladePrimary(final Player var1) {
-      if (this.cd(var1, "frozen") <= 0) {
+      if (!this.isStatue(var1)) {
          if (this.isAngel(var1)) {
             int var2 = this.cd(var1, "statue");
             if (var2 > 0) {
@@ -1077,7 +1086,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    private void bladeSecondary(Player var1) {
-      if (!this.isAngel(var1)) {
+      if (!this.isStatue(var1) && !this.isAngel(var1)) {
          int var2 = this.soulCount(var1.getUniqueId());
          if (var2 <= 0) {
             this.notify(var1, "&5☠ You have no souls");
@@ -1541,6 +1550,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
 
             this.cosmetics.swing(var10);
+            // hitting a statue never sets off hit abilities (normal damage still applies)
+            if (this.isStatue(var11)) {
+               return;
+            }
+
             UUID var5 = var10.getUniqueId();
             ItemStack var6 = var10.getInventory().getItemInMainHand();
             if (this.cd(var10, "furyon") > 0) {

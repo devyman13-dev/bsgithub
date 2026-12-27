@@ -43,6 +43,10 @@ public final class SoulSplit implements Listener {
       return this.splits.containsKey(p.getUniqueId());
    }
 
+   boolean isBody(Entity entity) {
+      return this.splits.values().stream().anyMatch(split -> split.body.equals(entity));
+   }
+
    void start(final Player p, final int seconds) {
       if (this.active(p)) {
          return;
