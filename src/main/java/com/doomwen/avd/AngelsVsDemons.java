@@ -1081,6 +1081,50 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
 
       final ItemDisplay var4 = var4t;
+      // soul split: the body stays behind as the stone statue and the player's soul (their head) floats out of it
+      ItemDisplay soulT = null;
+      if (this.b("use_pack") && var1 instanceof Player sp && this.cfg.getBoolean("soul_split", true)) {
+         org.bukkit.inventory.ItemStack head = new org.bukkit.inventory.ItemStack(Material.PLAYER_HEAD);
+         org.bukkit.inventory.meta.SkullMeta sm = (org.bukkit.inventory.meta.SkullMeta)head.getItemMeta();
+         sm.setOwningPlayer(sp);
+         head.setItemMeta(sm);
+         Location sl = var6.clone().add(0.0, 2.0, 0.0);
+         soulT = (ItemDisplay)sl.getWorld().spawn(sl, ItemDisplay.class, var0 -> {
+            var0.setItemStack(head);
+            var0.setItemDisplayTransform(ItemDisplayTransform.HEAD);
+            var0.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+            var0.setTransformation(new Transformation(new org.joml.Vector3f(0.0F, 0.0F, 0.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.7F, 0.7F, 0.7F), new org.joml.Quaternionf()));
+            var0.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            var0.setGlowing(true);
+            var0.setGlowColorOverride(Color.fromRGB(120, 230, 255));
+            var0.setViewRange(1.0F);
+            var0.setPersistent(false);
+            var0.addScoreboardTag("avd");
+         });
+         this.sfx(var6, "particle.soul_escape", 2.0F, 0.8F);
+      }
+
+      final ItemDisplay soul = soulT;
+      if (soul != null) {
+         (new BukkitRunnable() {
+               int t = 0;
+
+               public void run() {
+                  if (!soul.isValid() || this.t++ > var2 * 20) {
+                     this.cancel();
+                     return;
+                  }
+
+                  double bob = Math.sin(this.t * 0.2) * 0.12;
+                  soul.teleport(var6.clone().add(0.0, 2.0 + bob + Math.min(this.t, 20) * 0.02, 0.0));
+                  if (this.t % 2 == 0) {
+                     var6.getWorld().spawnParticle(Particle.SOUL, var6.clone().add(0.0, 1.0 + this.t * 0.01, 0.0), 2, 0.25, 0.5, 0.25, 0.01, null, false);
+                  }
+               }
+            })
+            .runTaskTimer(this, 0L, 1L);
+      }
+
       (new BukkitRunnable() {
             int n = 0;
 
@@ -1088,6 +1132,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                if (this.n++ >= var2 * 5) {
                   if (var4 != null) {
                      var4.remove();
+                  }
+
+                  if (soul != null) {
+                     soul.remove();
                   }
 
                   AngelsVsDemons.this.sfx(var6, "block.stone.break", 2.0F, 1.2F);

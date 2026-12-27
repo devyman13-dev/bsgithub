@@ -95,6 +95,9 @@ blade_flash_hits: 10
 # damage multiplier on a player turned into a statue (0.8 = takes 20% less, 0.2 = takes only 20%)
 statue_damage_multiplier: 0.8
 
+# soul split: the statue is the body and the hit player's soul (their head) floats out of it
+soul_split: true
+
 # ---- demon ----
 strength: 2
 fireball_cooldown: 60
