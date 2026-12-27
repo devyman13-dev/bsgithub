@@ -1095,25 +1095,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
       final ItemDisplay var4 = var4t;
       (new BukkitRunnable() {
-               int t = 0;
-
-               public void run() {
-                  if (!soul.isValid() || this.t++ > var2 * 20) {
-                     this.cancel();
-                     return;
-                  }
-
-                  double bob = Math.sin(this.t * 0.2) * 0.12;
-                  soul.teleport(var6.clone().add(0.0, 2.0 + bob + Math.min(this.t, 20) * 0.02, 0.0));
-                  if (this.t % 2 == 0) {
-                     var6.getWorld().spawnParticle(Particle.SOUL, var6.clone().add(0.0, 1.0 + this.t * 0.01, 0.0), 2, 0.25, 0.5, 0.25, 0.01, null, false);
-                  }
-               }
-            })
-            .runTaskTimer(this, 0L, 1L);
-      }
-
-      (new BukkitRunnable() {
             int n = 0;
 
             public void run() {
