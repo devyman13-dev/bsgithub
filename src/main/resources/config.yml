@@ -146,3 +146,6 @@ max_souls: 20
 soul_duration: 4
 # souls gained for killing a mob (not a player) while holding the Demonic Blade. 0 = off
 soul_per_mob_kill: 1
+
+# when an angel dies they choose in a menu: stay an angel or become a demon (false = always become a demon)
+death_choice: true

@@ -78,6 +78,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private boolean pvp = true;
    private final Map<UUID, Map<String, Integer>> cds = new HashMap<>();
    final SoulSplit split = new SoulSplit(this);
+   final DeathChoice choice = new DeathChoice(this);
+   private final Set<UUID> askChoice = new HashSet<>();
    private final Map<UUID, Integer> souls = new HashMap<>();
    private final Map<UUID, java.util.ArrayDeque<Long>> soulTimes = new HashMap<>();
 
@@ -129,6 +131,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       this.loadData();
       Bukkit.getPluginManager().registerEvents(this, this);
       Bukkit.getPluginManager().registerEvents(this.split, this);
+      Bukkit.getPluginManager().registerEvents(this.choice, this);
 
       for (String var2 : Arrays.asList(
          "ability1",
@@ -1636,10 +1639,34 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
 
       if (this.isAngel(var2)) {
-         this.roles.put(var3, "demon");
-         this.refreshName(var2);
-         this.toNether.add(var3);
+         if (this.cfg.getBoolean("death_choice", true)) {
+            // they pick in a menu after respawning
+            this.askChoice.add(var3);
+         } else {
+            this.roles.put(var3, "demon");
+            this.refreshName(var2);
+            this.toNether.add(var3);
+         }
       }
+   }
+
+   // an angel who chose to become a demon: demon role and a trip to the nether spawn
+   void becomeDemon(Player player) {
+      this.setRole(player, "demon");
+      Location spot = this.demonSpawn;
+      if (spot == null) {
+         World nether = Bukkit.getWorld("world_nether");
+         if (nether != null) {
+            spot = new Location(nether, 0.0, 73.0, 0.0);
+         }
+      }
+
+      if (spot != null) {
+         player.teleport(spot);
+      }
+
+      player.sendTitle(c("&c&lYOU HAVE FALLEN"), c("&7You are now a &cDemon"), 10, 60, 20);
+      player.playSound(player.getLocation(), "entity.wither.spawn", 1.0F, 0.6F);
    }
 
    @EventHandler
@@ -1664,6 +1691,14 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                var2.playSound(var2.getLocation(), "entity.wither.spawn", 1.0F, 0.6F);
             }
          }, 2L);
+      }
+
+      if (this.askChoice.remove(var2.getUniqueId())) {
+         Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (var2.isOnline() && !var2.isDead()) {
+               this.choice.show(var2);
+            }
+         }, 5L);
       }
 
       this.cosmetics.rebuild(var2);
