@@ -958,6 +958,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      if (this.pulse++ < var7 && var3.getWorld() != null) {
                         if (this.pulse % 2 == 1) {
                            AngelsVsDemons.ringOfFire(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 80));
+                           AngelsVsDemons.floorFire(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_floor_particles", 40));
                            var3.getWorld().spawnParticle(Particle.LAVA, var3.clone().add(0.0, 1.0, 0.0), 8, var4 * 0.4, 1.0, var4 * 0.4, 0.0, null, false);
                            var3.getWorld().spawnParticle(Particle.ASH, var3.clone().add(0.0, 2.0, 0.0), 15, var4 * 0.5, 2.0, var4 * 0.5, 0.0, null, false);
                         }
@@ -1273,6 +1274,24 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       location.setYaw(0.0F);
       location.setPitch(0.0F);
       return location;
+   }
+
+   // red dust and low flames spread over the floor of the circle
+   static void floorFire(Location center, double radius, int count) {
+      World world = center.getWorld();
+      if (world != null && count > 0) {
+         java.util.concurrent.ThreadLocalRandom random = java.util.concurrent.ThreadLocalRandom.current();
+         DustOptions red = new DustOptions(Color.fromRGB(200, 20, 10), 1.6F);
+         for (int i = 0; i < count; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double dist = Math.sqrt(random.nextDouble()) * radius;
+            Location point = center.clone().add(dist * Math.cos(angle), 0.1, dist * Math.sin(angle));
+            world.spawnParticle(Particle.DUST, point, 1, 0.1, 0.0, 0.1, 0.0, red, false);
+            if (i % 3 == 0) {
+               world.spawnParticle(Particle.FLAME, point, 1, 0.05, 0.0, 0.05, 0.01, null, false);
+            }
+         }
+      }
    }
 
    static void ringOfFire(Location center, double radius, int points) {
