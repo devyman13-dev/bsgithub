@@ -782,9 +782,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      }
                   }
 
-                  if (this.n % 4 == 0 && var1x.getWorld() != null) {
-                     var1x.getWorld()
-                        .spawnParticle(Particle.END_ROD, var1x.clone().add((Math.random() - 0.5) * 1.4, 0.3 + Math.random() * 1.8, (Math.random() - 0.5) * 1.4), 1, 0.0, 0.0, 0.0, 0.0, null, false);
+                  if (var1x.getWorld() != null) {
+                     // dense white dust and sparkles all around the angel
+                     var1x.getWorld().spawnParticle(Particle.DUST, var1x.clone().add(0.0, 1.0, 0.0), 14, 0.55, 0.9, 0.55, 0.0, new DustOptions(Color.WHITE, 1.4F), false);
+                     var1x.getWorld().spawnParticle(Particle.END_ROD, var1x.clone().add(0.0, 1.0, 0.0), 3, 0.6, 0.9, 0.6, 0.01, null, false);
                   }
 
                   this.n += 4;
@@ -864,6 +865,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.cosmetics.spread(var1, 60);
          if (this.cfg.getBoolean("fury_pillar", true)) {
             this.lightPillar(var1);
+         }
+
+         if (this.cfg.getBoolean("fury_glow", true)) {
+            // the glowing outline shows even for players who have particles turned off
+            var1.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, this.i("fury_duration") * 20, 0, false, false, false));
          }
 
          this.furyAura(var1);

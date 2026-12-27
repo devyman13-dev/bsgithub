@@ -116,6 +116,8 @@ divine_burst: true
 # size of the expanding dome for Divine Light and Hellfire (lower = less lag)
 burst_particles: 150
 # tall white pillar of light for Angel Fury
+# true = Angel Fury makes you glow (a white outline others can see, even through walls)
+fury_glow: true
 fury_pillar: true
 # true = Angel Fury lightning is the animated texture from the resource pack (falls back to glass without the pack)
 lightning_model: true
