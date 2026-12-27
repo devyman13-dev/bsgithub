@@ -892,10 +892,14 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                && !(var7.getLocation().distance(var1.getLocation()) > var4) && this.canHurt(var1, var7)) {
                var7.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, this.i("divine_blind") * 20, 0));
                var7.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, this.i("divine_slow") * 20, 1));
-               this.blindEffect(var7, this.i("divine_blind") * 20);
-               this.prop("avd:divine_light", () -> var7.getLocation().add(0.0, var7.getHeight() - 0.2, 0.0), 1.0F,
+               this.sfx(var7.getLocation(), "entity.lightning_bolt.thunder", 1.0F, 1.6F);
+               org.bukkit.entity.Entity marker = this.prop("avd:divine_light", () -> var7.getLocation().add(0.0, var7.getHeight() - 0.2, 0.0), 1.0F,
                   this.i("divine_blind") * 20, () -> var7.isValid() && !var7.isDead());
                if (var7 instanceof Player blinded) {
+                  // keep the model out of the blinded player's own view
+                  if (marker != null) {
+                     blinded.hideEntity(this, marker);
+                  }
                   this.notify(blinded, "&f☀ &lBlinded by divine light");
                }
             }
@@ -907,7 +911,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             } else {
                this.expandBlock(var3, var4, Material.WHITE_STAINED_GLASS, 20L, null);
             }
-            this.expandParticles(var3, var4, Color.WHITE, this.cfg.getInt("burst_particles", 150));
          }
       }
    }
@@ -920,8 +923,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.setCd(var1, "fury", this.i("fury_cooldown"));
          this.setCd(var1, "furyon", this.i("fury_duration"));
          this.cosmetics.spread(var1, 60);
-         this.prop("avd:angel_fury", () -> var1.getLocation().add(0.0, 1.0, 0.0), 1.0F, this.i("fury_duration") * 20,
-            () -> var1.isOnline() && !var1.isDead());
+         // shown once where Fury was activated, it does not follow the angel
+         final Location furySpot = var1.getLocation().add(0.0, 1.0, 0.0);
+         this.prop("avd:angel_fury", () -> furySpot.clone(), 1.0F, 40, () -> true);
          if (this.cfg.getBoolean("fury_pillar", true)) {
             this.lightPillar(var1);
          }
@@ -942,14 +946,14 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    // shows one ability model: follows "where" for "ticks", or until "alive" turns false
-   private void prop(String model, java.util.function.Supplier<Location> where, float scale, int ticks, java.util.function.BooleanSupplier alive) {
+   private org.bukkit.entity.ItemDisplay prop(String model, java.util.function.Supplier<Location> where, float scale, int ticks, java.util.function.BooleanSupplier alive) {
       if (!this.b("use_pack")) {
-         return;
+         return null;
       }
 
       Location start = this.level(where.get());
       if (start.getWorld() == null) {
-         return;
+         return null;
       }
 
       org.bukkit.entity.ItemDisplay display = start.getWorld().spawn(start, org.bukkit.entity.ItemDisplay.class, d -> {
@@ -978,6 +982,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             display.teleport(AngelsVsDemons.this.level(where.get()));
          }
       }).runTaskTimer(this, 1L, 1L);
+      return display;
    }
 
    // the animated wrap from the Hell Chains datapack, played on the stunned target
@@ -987,7 +992,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
 
       ItemStack item = modelItem(Material.STICK, "hellchains:grab");
-      Location start = this.level(target.getLocation());
+      // the model stays on the anchor, so it never follows the target around
+      Location start = this.level(this.chained.get(target.getUniqueId()).clone());
       org.bukkit.entity.ItemDisplay chains = start.getWorld().spawn(start, org.bukkit.entity.ItemDisplay.class, d -> {
          d.setItemStack(item);
          d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.FIXED);
@@ -1015,14 +1021,66 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                item.setItemMeta(meta);
                chains.setItemStack(item);
             }
-
-            chains.teleport(AngelsVsDemons.this.level(target.getLocation()));
          }
       }).runTaskTimer(this, 1L, 1L);
    }
 
    // player id -> {when movement locks, when the stun ends}
    private final Map<UUID, long[]> stuns = new HashMap<>();
+
+   // chained entities and the spot each one is held on
+   private final Map<UUID, Location> chained = new HashMap<>();
+
+   // drops the target to the floor, then keeps it on that exact spot until the chains let go
+   private void pin(final LivingEntity target, final int ticks) {
+      target.leaveVehicle();
+      Location spot = target.getLocation();
+      org.bukkit.util.RayTraceResult floor = target.getWorld().rayTraceBlocks(
+         spot.clone().add(0.0, 0.1, 0.0), new Vector(0, -1, 0), 64.0, org.bukkit.FluidCollisionMode.ALWAYS, true);
+      if (floor != null) {
+         spot.setY(floor.getHitPosition().getY());
+      }
+
+      final Location anchor = spot;
+      final UUID id = target.getUniqueId();
+      this.chained.put(id, anchor);
+      (new BukkitRunnable() {
+         int age = 0;
+
+         public void run() {
+            // a newer chain replaces the anchor, and that chain's task takes over
+            if (AngelsVsDemons.this.chained.get(id) != anchor) {
+               this.cancel();
+               return;
+            }
+
+            if (this.age++ >= ticks || !target.isValid() || target.isDead() || !target.getWorld().equals(anchor.getWorld())) {
+               AngelsVsDemons.this.chained.remove(id);
+               this.cancel();
+               return;
+            }
+
+            Location now = target.getLocation();
+            if (now.distanceSquared(anchor) > 0.0004) {
+               Location back = anchor.clone();
+               back.setYaw(now.getYaw());
+               back.setPitch(now.getPitch());
+               target.teleport(back);
+            }
+
+            target.setVelocity(new Vector());
+            target.setFallDistance(0.0F);
+         }
+      }).runTaskTimer(this, 0L, 1L);
+   }
+
+   // other hits must not move a chained target
+   @EventHandler
+   public void onChainedKnockback(org.bukkit.event.entity.EntityKnockbackEvent event) {
+      if (this.chained.containsKey(event.getEntity().getUniqueId())) {
+         event.setCancelled(true);
+      }
+   }
 
    private boolean isStunned(Player player) {
       long[] stun = this.stuns.get(player.getUniqueId());
@@ -1031,11 +1089,12 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    private void stun(LivingEntity target, int seconds) {
       target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, seconds * 20, 9));
-      this.chainGrab(target, seconds * 20 + 10);
+      this.pin(target, seconds * 20);
+      this.chainGrab(target, seconds * 20);
       if (target instanceof Player player) {
-         // half a second of free movement first, so the pull can land
+         // movement locks straight away
          long now = System.currentTimeMillis();
-         this.stuns.put(player.getUniqueId(), new long[]{now + 500L, now + 500L + seconds * 1000L});
+         this.stuns.put(player.getUniqueId(), new long[]{now, now + seconds * 1000L});
          player.sendTitle(c("&c&lSTUNNED"), "", 0, seconds * 20, 5);
       }
    }
@@ -1068,7 +1127,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
-   // pulls the first enemy in the line of sight to the caster and slows them
+   // chains the first enemy in the line of sight in place
    private void hellChains(Player caster) {
       int left = this.cd(caster, "chains");
       if (left > 0) {
@@ -1103,14 +1162,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          return;
       }
 
+      // chains hold the target where it is: undo the knockback that damage applies, and don't pull
+      Vector before = target.getVelocity();
       target.damage(this.cfg.getDouble("chains_damage", 4.0), caster);
-      Vector pull = caster.getLocation().toVector().subtract(target.getLocation().toVector());
-      double distance = pull.length();
-      if (distance > 1.5) {
-         Vector velocity = pull.normalize().multiply(Math.min(1.8, distance * 0.17));
-         velocity.setY(Math.min(0.8, velocity.getY() + 0.35));
-         target.setVelocity(velocity);
-      }
+      target.setVelocity(before);
 
       this.stun(target, this.cfg.getInt("chains_stun", 2));
       this.sfx(target.getLocation(), "block.chain.break", 2.0F, 0.7F);
@@ -1140,10 +1195,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                      if (this.k > var6) {
                         AngelsVsDemons.this.sfx(var3, "entity.generic.explode", 2.0F, 0.5F);
                         AngelsVsDemons.this.sfx(var3, "entity.blaze.shoot", 2.0F, 0.5F);
-                        AngelsVsDemons.this.fireRing(var3, var4, AngelsVsDemons.this.i("hellfire_duration") * 20 + 10);
-                        float size = (float)AngelsVsDemons.this.cfg.getDouble("hellfire_model_scale", 4.0);
-                        // lift it so the bottom of the model sits on the ground
-                        AngelsVsDemons.this.prop("avd:hellfire", () -> var3.clone().add(0.0, 1.49 * size, 0.0), size,
+                        // outer rune circle is 22 model pixels from the centre, so this puts it on the damage radius
+                        float size = (float)(var4 * 16.0 / 22.0 * AngelsVsDemons.this.cfg.getDouble("hellfire_model_fit", 1.0));
+                        // the model's floor is half a block below its centre (per scale), so lift by that to sit at the feet
+                        AngelsVsDemons.this.prop("avd:hellfire", () -> var3.clone().add(0.0, 0.5 * size + 0.02, 0.0), size,
                            AngelsVsDemons.this.i("hellfire_duration") * 20 + 10, () -> true);
                         if (AngelsVsDemons.this.cfg.getInt("hellfire_plates", 1) > 0) {
                            AngelsVsDemons.this.expandBlock(
@@ -1509,50 +1564,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             Location point = center.clone().add(radius * Math.cos(angle), 0.4, radius * Math.sin(angle));
             world.spawnParticle(Particle.FLAME, point, 4, 0.2, 0.45, 0.2, 0.01, null, false);
          }
-      }
-   }
-
-   // standing animated flames around the edge of hellfire. needs the resource pack
-   private void fireRing(Location center, double radius, long lifeTicks) {
-      World world = center.getWorld();
-      int flames = this.cfg.getInt("hellfire_ring_flames", 32);
-      if (world == null || !this.b("use_pack")) {
-         return;
-      }
-
-      for (int i = 0; i < flames; i++) {
-         double angle = Math.PI * 2 * i / flames;
-         Location point = center.clone().add(radius * Math.cos(angle), 0.0, radius * Math.sin(angle));
-         point.setYaw((float)Math.toDegrees(angle));
-         point.setPitch(0.0F);
-         org.bukkit.entity.ItemDisplay flame = world.spawn(point, org.bukkit.entity.ItemDisplay.class, display -> {
-            display.setItemStack(modelItem(Material.FIRE_CHARGE, "avd:item/animated_fire"));
-            display.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-            display.setTransformation(flameShape(0.01F));
-            display.setPersistent(false);
-            display.addScoreboardTag("avd");
-         });
-         Bukkit.getScheduler().runTaskLater(this, () -> glideFlame(flame, 2.6F), 2L);
-         Bukkit.getScheduler().runTaskLater(this, () -> glideFlame(flame, 0.01F), Math.max(10L, lifeTicks - 8L));
-         Bukkit.getScheduler().runTaskLater(this, flame::remove, Math.max(10L, lifeTicks - 8L) + 9L);
-      }
-   }
-
-   private static org.bukkit.util.Transformation flameShape(float size) {
-      // lifted by half its size so the flame stands on the ground
-      return new org.bukkit.util.Transformation(
-         new org.joml.Vector3f(0.0F, size / 2.0F, 0.0F),
-         new org.joml.Quaternionf(),
-         new org.joml.Vector3f(size, size, size),
-         new org.joml.Quaternionf()
-      );
-   }
-
-   private static void glideFlame(org.bukkit.entity.ItemDisplay flame, float size) {
-      if (flame.isValid()) {
-         flame.setInterpolationDelay(0);
-         flame.setInterpolationDuration(8);
-         flame.setTransformation(flameShape(size));
       }
    }
 
@@ -1985,7 +1996,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          boolean var3 = this.b("use_pack");
          String var4 = var3 ? "&f" + this.s("ico_divine") : "&f☀ ᴅɪᴠɪɴᴇ";
          String var5 = var3 ? "&f" + this.s("ico_fury") : "&e⚡ ꜰᴜʀʏ";
-         String var6 = "&c\u26d3 ᴄʜᴀɪɴs";
+         String var6 = var3 ? "&f" + this.cfg.getString("ico_chains", "\uf893") : "&c\u26d3 ᴄʜᴀɪɴs";
          String var7 = var3 ? "&f" + this.s("ico_hellfire") : "&4\ud83d\udd25 ʜᴇʟʟꜰɪʀᴇ";
          StringBuilder var8 = new StringBuilder();
          if (this.isAngel(var1)) {
