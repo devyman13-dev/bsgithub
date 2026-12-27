@@ -77,6 +77,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private boolean maceCrafted;
    private boolean pvp = true;
    private final Map<UUID, Map<String, Integer>> cds = new HashMap<>();
+   final SoulSplit split = new SoulSplit(this);
    private final Map<UUID, Integer> souls = new HashMap<>();
    private final Map<UUID, java.util.ArrayDeque<Long>> soulTimes = new HashMap<>();
 
@@ -127,6 +128,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       this.cfg = this.getConfig();
       this.loadData();
       Bukkit.getPluginManager().registerEvents(this, this);
+      Bukkit.getPluginManager().registerEvents(this.split, this);
 
       for (String var2 : Arrays.asList(
          "ability1",
@@ -192,6 +194,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    public void onDisable() {
+      if (this.split != null) {
+         this.split.shutdown();
+      }
+
       if (this.cosmetics != null) {
          this.cosmetics.shutdown();
       }
@@ -1056,6 +1062,13 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    private void statue(LivingEntity var1) {
       final int var2 = this.i("blade_statue_time");
+      // soul splitter: the hit player becomes a spectator soul, their body stays as a zombie with their gear
+      if (var1 instanceof Player sp && this.cfg.getBoolean("soul_split", true) && sp.getGameMode() != GameMode.SPECTATOR && !this.split.active(sp)) {
+         this.sfx(var1.getLocation(), "block.stone.break", 2.0F, 0.6F);
+         this.split.start(sp, this.cfg.getInt("soul_split_seconds", 15));
+         return;
+      }
+
       var1.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, var2 * 20, 9));
       var1.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, var2 * 20, 9));
       if (var1 instanceof Player var3) {
@@ -1081,32 +1094,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
 
       final ItemDisplay var4 = var4t;
-      // soul split: the body stays behind as the stone statue and the player's soul (their head) floats out of it
-      ItemDisplay soulT = null;
-      if (this.b("use_pack") && var1 instanceof Player sp && this.cfg.getBoolean("soul_split", true)) {
-         org.bukkit.inventory.ItemStack head = new org.bukkit.inventory.ItemStack(Material.PLAYER_HEAD);
-         org.bukkit.inventory.meta.SkullMeta sm = (org.bukkit.inventory.meta.SkullMeta)head.getItemMeta();
-         sm.setOwningPlayer(sp);
-         head.setItemMeta(sm);
-         Location sl = var6.clone().add(0.0, 2.0, 0.0);
-         soulT = (ItemDisplay)sl.getWorld().spawn(sl, ItemDisplay.class, var0 -> {
-            var0.setItemStack(head);
-            var0.setItemDisplayTransform(ItemDisplayTransform.HEAD);
-            var0.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-            var0.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0.0F, 0.0F, 0.0F), new org.joml.Quaternionf(), new org.joml.Vector3f(0.7F, 0.7F, 0.7F), new org.joml.Quaternionf()));
-            var0.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-            var0.setGlowing(true);
-            var0.setGlowColorOverride(Color.fromRGB(120, 230, 255));
-            var0.setViewRange(1.0F);
-            var0.setPersistent(false);
-            var0.addScoreboardTag("avd");
-         });
-         this.sfx(var6, "particle.soul_escape", 2.0F, 0.8F);
-      }
-
-      final ItemDisplay soul = soulT;
-      if (soul != null) {
-         (new BukkitRunnable() {
+      (new BukkitRunnable() {
                int t = 0;
 
                public void run() {
@@ -1132,10 +1120,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                if (this.n++ >= var2 * 5) {
                   if (var4 != null) {
                      var4.remove();
-                  }
-
-                  if (soul != null) {
-                     soul.remove();
                   }
 
                   AngelsVsDemons.this.sfx(var6, "block.stone.break", 2.0F, 1.2F);

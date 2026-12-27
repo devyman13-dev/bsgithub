@@ -95,8 +95,11 @@ blade_flash_hits: 10
 # damage multiplier on a player turned into a statue (0.8 = takes 20% less, 0.2 = takes only 20%)
 statue_damage_multiplier: 0.8
 
-# soul split: the statue is the body and the hit player's soul (their head) floats out of it
+# soul splitter: a player hit by the angelic blade becomes a spectator soul and their body stays as a zombie
+# with their gear. right click the body to get back in. damage dealt to the body carries over to you
 soul_split: true
+# seconds before the soul is pulled back into the body by itself
+soul_split_seconds: 15
 
 # ---- demon ----
 strength: 2
