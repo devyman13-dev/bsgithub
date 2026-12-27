@@ -857,9 +857,11 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
             }
          }
 
-         if (this.cfg.getBoolean("divine_burst", true)) {
+         if (this.b("use_pack") && this.cfg.getBoolean("divine_dome", true)) {
+            // a dome of white light and a glowing circle on the floor, both from the resource pack
+            this.divineDome(var3, var4, this.cfg.getInt("divine_dome_ticks", 30));
+         } else if (this.cfg.getBoolean("divine_burst", true)) {
             this.expandBlock(var3, var4, Material.WHITE_STAINED_GLASS, 20L, null);
-            this.expandParticles(var3, var4, Color.WHITE, this.cfg.getInt("burst_particles", 150));
          }
       }
    }
@@ -1128,7 +1130,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
    // white smite bolt (no extra damage), a fog block around the target and, with the pack, fog on their screen
    private void blindEffect(final LivingEntity target, final int ticks) {
-      if (this.cfg.getBoolean("divine_smite", true)) {
+      if (this.cfg.getBoolean("divine_smite", false)) {
          final Location strike = target.getLocation();
          this.smiteBolt(strike);
          Bukkit.getScheduler().runTaskLater(this, () -> this.smiteBolt(strike), 3L);
@@ -1174,10 +1176,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
                this.cancel();
                return;
-            }
-
-            if (this.age % 4 == 1) {
-               target.getWorld().spawnParticle(Particle.CLOUD, target.getLocation().add(0.0, 1.2, 0.0), 14, 0.7, 0.6, 0.7, 0.01, null, false);
             }
 
             // every few ticks the puffs drift to a new spot around the target
@@ -1270,6 +1268,55 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          display.addScoreboardTag("avd");
       });
       Bukkit.getScheduler().runTaskLater(this, bolt::remove, 12L);
+   }
+
+   // dome made of four crossed half discs plus a floor disc. grows out, holds, shrinks away
+   private void divineDome(Location center, final double radius, final int life) {
+      final World world = center.getWorld();
+      if (world == null) {
+         return;
+      }
+
+      final java.util.List<org.bukkit.entity.ItemDisplay> parts = new java.util.ArrayList<>();
+      final float size = (float)(radius * 2.0);
+      final org.bukkit.util.Transformation[] big = new org.bukkit.util.Transformation[5];
+      final org.bukkit.util.Transformation[] tiny = new org.bukkit.util.Transformation[5];
+      for (int i = 0; i < 5; i++) {
+         boolean floor = i == 4;
+         org.joml.Quaternionf rotation = new org.joml.Quaternionf().rotateY((float)(Math.PI / 4.0 * i));
+         big[i] = new org.bukkit.util.Transformation(
+            new org.joml.Vector3f(0.0F, floor ? 0.05F : 0.0F, 0.0F), rotation, new org.joml.Vector3f(size, floor ? 1.0F : size, floor ? size : 1.0F), new org.joml.Quaternionf()
+         );
+         tiny[i] = new org.bukkit.util.Transformation(
+            new org.joml.Vector3f(0.0F, floor ? 0.05F : 0.0F, 0.0F), rotation, new org.joml.Vector3f(0.05F, 0.05F, 0.05F), new org.joml.Quaternionf()
+         );
+         final org.bukkit.util.Transformation start = tiny[i];
+         parts.add(world.spawn(center, org.bukkit.entity.ItemDisplay.class, display -> {
+            display.setItemStack(modelItem(Material.STONE, floor ? "avd:item/divine_floor" : "avd:item/divine_dome"));
+            display.setItemDisplayTransform(ItemDisplayTransform.HEAD);
+            display.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            display.setTransformation(start);
+            display.setViewRange(1.5F);
+            display.setPersistent(false);
+            display.addScoreboardTag("avd");
+         }));
+      }
+
+      Bukkit.getScheduler().runTaskLater(this, () -> {
+         for (int i = 0; i < parts.size(); i++) {
+            parts.get(i).setInterpolationDelay(0);
+            parts.get(i).setInterpolationDuration(8);
+            parts.get(i).setTransformation(big[i]);
+         }
+      }, 1L);
+      Bukkit.getScheduler().runTaskLater(this, () -> {
+         for (int i = 0; i < parts.size(); i++) {
+            parts.get(i).setInterpolationDelay(0);
+            parts.get(i).setInterpolationDuration(8);
+            parts.get(i).setTransformation(tiny[i]);
+         }
+      }, Math.max(10, life - 8));
+      Bukkit.getScheduler().runTaskLater(this, () -> parts.forEach(org.bukkit.entity.ItemDisplay::remove), life + 2L);
    }
 
    // same spot, without the look direction
