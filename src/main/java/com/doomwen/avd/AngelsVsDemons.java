@@ -923,9 +923,13 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          this.setCd(var1, "fury", this.i("fury_cooldown"));
          this.setCd(var1, "furyon", this.i("fury_duration"));
          this.cosmetics.spread(var1, 60);
-         // shown once where Fury was activated, it does not follow the angel
+         // shown once where Fury was activated: it stays on that spot and dissipates after 2 seconds
          final Location furySpot = var1.getLocation().add(0.0, 1.0, 0.0);
          this.prop("avd:angel_fury", () -> furySpot.clone(), 1.0F, 40, () -> true);
+         if (this.b("use_pack")) {
+            Bukkit.getScheduler().runTaskLater(this,
+               () -> furySpot.getWorld().spawnParticle(Particle.END_ROD, furySpot, 30, 0.8, 0.6, 0.8, 0.05, null, true), 38L);
+         }
          if (this.cfg.getBoolean("fury_pillar", true)) {
             this.lightPillar(var1);
          }
@@ -950,7 +954,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private static int frame(String model, int age, int ticks) {
       return switch (model) {
          case "avd:divine_light", "avd:skull_volley", "avd:soul_consume" -> age % 20;
-         case "avd:angel_fury" -> age % 12;
+         // orbits, then frames 12-23 break the blades apart and fade them out
+         case "avd:angel_fury" -> age > ticks - 12 ? 12 + age - (ticks - 12) - 1 : age % 12;
          case "avd:hellfire" -> Math.min(age, 10);
          // frames 0-10 climb the legs, 11-18 burst apart at the end
          case "avd:statue" -> age > ticks - 8 ? Math.min(18, 10 + age - (ticks - 8)) : Math.min(age, 10);
