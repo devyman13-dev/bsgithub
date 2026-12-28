@@ -946,6 +946,28 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    // shows one ability model: follows "where" for "ticks", or until "alive" turns false
+   // which animation frame a model shows at a given age (the "_anim" items in the resource pack)
+   private static int frame(String model, int age, int ticks) {
+      return switch (model) {
+         case "avd:divine_light", "avd:skull_volley", "avd:soul_consume" -> age % 20;
+         case "avd:angel_fury" -> age % 12;
+         case "avd:hellfire" -> Math.min(age, 10);
+         // frames 0-10 climb the legs, 11-18 burst apart at the end
+         case "avd:statue" -> age > ticks - 8 ? Math.min(18, 10 + age - (ticks - 8)) : Math.min(age, 10);
+         default -> 0;
+      };
+   }
+
+   private static ItemStack frameItem(String model, int frame) {
+      ItemStack item = modelItem(Material.FIRE_CHARGE, model + "_anim");
+      ItemMeta meta = item.getItemMeta();
+      org.bukkit.inventory.meta.components.CustomModelDataComponent data = meta.getCustomModelDataComponent();
+      data.setFloats(List.of((float)frame));
+      meta.setCustomModelDataComponent(data);
+      item.setItemMeta(meta);
+      return item;
+   }
+
    private org.bukkit.entity.ItemDisplay prop(String model, java.util.function.Supplier<Location> where, float scale, int ticks, java.util.function.BooleanSupplier alive) {
       if (!this.b("use_pack")) {
          return null;
@@ -957,7 +979,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
 
       org.bukkit.entity.ItemDisplay display = start.getWorld().spawn(start, org.bukkit.entity.ItemDisplay.class, d -> {
-         d.setItemStack(modelItem(Material.FIRE_CHARGE, model));
+         d.setItemStack(frameItem(model, 0));
          d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
          d.setTransformation(
             new org.bukkit.util.Transformation(
@@ -979,6 +1001,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                return;
             }
 
+            display.setItemStack(AngelsVsDemons.frameItem(model, AngelsVsDemons.frame(model, this.age, ticks)));
             display.teleport(AngelsVsDemons.this.level(where.get()));
          }
       }).runTaskTimer(this, 1L, 1L);
@@ -1322,8 +1345,12 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private void statue(LivingEntity var1) {
       final int var2 = this.i("blade_statue_time");
       final Location feet = var1.getLocation();
-      Bukkit.getScheduler().runTask(this, () -> this.prop("avd:statue", () -> feet.clone().add(0.0, 0.84, 0.0), 1.5F,
-         Math.max(var2, this.cfg.getInt("soul_split_seconds", 15)) * 20,
+      // the model has to last exactly as long as the statue, or it never reaches its burst frames
+      boolean splits = var1 instanceof Player hit && this.cfg.getBoolean("soul_split", true) && hit.getGameMode() != GameMode.SPECTATOR
+         && !this.split.active(hit);
+      final int modelTicks = (splits ? this.cfg.getInt("soul_split_seconds", 15) : var2) * 20;
+      Bukkit.getScheduler().runTask(this, () -> this.prop("avd:statue", () -> feet.clone().add(0.0, 0.77, 0.0), 1.5F,
+         modelTicks,
          () -> var1 instanceof Player p ? this.isStatue(p) : var1.isValid() && var1.hasPotionEffect(PotionEffectType.SLOWNESS)));
       // soul splitter: the hit player becomes a spectator soul, their body stays as a zombie with their gear
       if (var1 instanceof Player sp && this.cfg.getBoolean("soul_split", true) && sp.getGameMode() != GameMode.SPECTATOR && !this.split.active(sp)) {
