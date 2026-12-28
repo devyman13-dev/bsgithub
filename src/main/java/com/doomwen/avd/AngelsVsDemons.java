@@ -702,8 +702,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       });
       this.scaleDome(dome, 0.01F, 0);
       Bukkit.getScheduler().runTaskLater(this, () -> this.scaleDome(dome, size, 8), 2L);
-      Bukkit.getScheduler().runTaskLater(this, () -> this.scaleDome(dome, 0.01F, 6), 16L);
-      Bukkit.getScheduler().runTaskLater(this, dome::remove, 23L);
+      Bukkit.getScheduler().runTaskLater(this, () -> this.scaleDome(dome, 0.01F, 6), 30L);
+      Bukkit.getScheduler().runTaskLater(this, dome::remove, 37L);
    }
 
    private void scaleDome(org.bukkit.entity.ItemDisplay dome, float size, int ticks) {
@@ -767,7 +767,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       if (var0.getWorld() != null) {
          var0.getWorld().spawnParticle(Particle.FLAME, var0, 25, 1.0, 0.6, 1.0, 0.06, null, false);
          var0.getWorld().spawnParticle(Particle.LAVA, var0, 12, 1.0, 0.5, 1.0, 0.0, null, false);
-         var0.getWorld().spawnParticle(Particle.LARGE_SMOKE, var0, 12, 0.8, 0.5, 0.8, 0.02, null, false);
          ring(var0.clone().add(0.0, 0.2, 0.0), 1.5, 30, 255, 120, 20, 1.6F);
          ring(var0.clone().add(0.0, 0.2, 0.0), 2.6, 44, 200, 40, 0, 1.4F);
       }
@@ -848,21 +847,22 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          .runTaskTimer(this, 0L, 4L);
    }
 
+   // soul particles that fly straight from all around into the chest
    private void soulSpiral(final Player var1) {
       (new BukkitRunnable() {
             int n = 0;
 
             public void run() {
                if (this.n < 20 && var1.isOnline()) {
-                  Location var1x = var1.getLocation();
+                  Location chest = var1.getLocation().add(0.0, 1.0, 0.0);
+                  double left = 1.0 - this.n / 20.0;
 
-                  for (int var2 = 0; var2 < 2; var2++) {
-                     double var3 = this.n * 0.11;
-                     double var5 = this.n * 0.5 + var2 * Math.PI;
-                     Location var7 = var1x.clone().add(Math.cos(var5) * 0.7, var3, Math.sin(var5) * 0.7);
-                     AngelsVsDemons.dust(var7, 150, 40, 220, 1.3F);
-                     if (var7.getWorld() != null && this.n % 3 == 0) {
-                        var7.getWorld().spawnParticle(Particle.SOUL, var7, 1, 0.0, 0.0, 0.0, 0.0, null, false);
+                  for (int i = 0; i < 8; i++) {
+                     double angle = i * Math.PI / 4.0;
+                     Location at = chest.clone().add(Math.cos(angle) * 1.8 * left, (i % 3 - 1) * 0.8 * left, Math.sin(angle) * 1.8 * left);
+                     AngelsVsDemons.dust(at, 150, 40, 220, 1.1F);
+                     if (at.getWorld() != null && this.n % 4 == 0) {
+                        at.getWorld().spawnParticle(Particle.SOUL, at, 1, 0.0, 0.0, 0.0, 0.0, null, false);
                      }
                   }
 
@@ -953,7 +953,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    // which animation frame a model shows at a given age (the "_anim" items in the resource pack)
    private static int frame(String model, int age, int ticks) {
       return switch (model) {
-         case "avd:divine_light", "avd:skull_volley", "avd:soul_consume" -> age % 20;
+         case "avd:divine_light", "avd:skull_volley" -> age % 20;
+         // wisps fly in once and vanish into the player
+         case "avd:soul_consume" -> Math.min(age, 19);
          // orbits, then frames 12-23 break the blades apart and fade them out
          case "avd:angel_fury" -> age > ticks - 12 ? 12 + age - (ticks - 12) - 1 : age % 12;
          case "avd:hellfire" -> Math.min(age, 10);
@@ -1105,7 +1107,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    // other hits must not move a chained target
    @EventHandler
    public void onChainedKnockback(org.bukkit.event.entity.EntityKnockbackEvent event) {
-      if (this.chained.containsKey(event.getEntity().getUniqueId())) {
+      if (this.chained.containsKey(event.getEntity().getUniqueId()) || this.split.isBody(event.getEntity())) {
          event.setCancelled(true);
       }
    }
@@ -1179,7 +1181,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       double length = hit != null ? hit.getHitPosition().distance(eye.toVector()) : range;
       for (double d = 1.0; d < length; d += 0.3) {
          Location link = eye.clone().add(look.clone().multiply(d)).add(0.0, -0.3, 0.0);
-         dust(link, 60, 60, 65, 1.2F);
+         dust(link, 170, 20, 0, 1.2F);
          if ((int)(d / 0.3) % 3 == 0) {
             caster.getWorld().spawnParticle(Particle.FLAME, link, 1, 0.0, 0.0, 0.0, 0.0, null, false);
          }
@@ -1244,7 +1246,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                            AngelsVsDemons.ringOfFire(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_particles", 80));
                            AngelsVsDemons.floorFire(var3, var4, AngelsVsDemons.this.cfg.getInt("hellfire_floor_particles", 40));
                            var3.getWorld().spawnParticle(Particle.LAVA, var3.clone().add(0.0, 1.0, 0.0), 8, var4 * 0.4, 1.0, var4 * 0.4, 0.0, null, false);
-                           var3.getWorld().spawnParticle(Particle.ASH, var3.clone().add(0.0, 2.0, 0.0), 15, var4 * 0.5, 2.0, var4 * 0.5, 0.0, null, false);
                         }
 
                         for (Entity var2x : var3.getWorld().getNearbyEntities(var3, var4, var4, var4)) {
@@ -1338,7 +1339,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
             var1.setHealth(Math.min(var5, var1.getHealth() + var3));
             this.clearSouls(var1.getUniqueId());
-            this.prop("avd:soul_consume", () -> var1.getLocation().add(0.0, 1.0, 0.0), 1.0F, 20, () -> var1.isOnline() && !var1.isDead());
+            this.prop("avd:soul_consume", () -> var1.getLocation().add(0.0, 1.0, 0.0), 1.5F, 20, () -> var1.isOnline() && !var1.isDead());
             this.sfx(var1.getLocation(), "entity.wither.ambient", 1.5F, 1.5F);
             var1.getWorld().spawnParticle(Particle.HEART, var1.getLocation().add(0.0, 1.0, 0.0), 12, 0.5, 0.5, 0.5, 0.0, null, true);
             this.soulSpiral(var1);
@@ -1347,7 +1348,39 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
    }
 
+   // mobs currently turned to stone (split bodies are tracked by SoulSplit)
+   private final java.util.Set<UUID> statueMobs = new java.util.HashSet<>();
+
+   // a stone entity takes hits like an armor stand: a wooden knock, no flinch, no knockback
+   @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+   public void onStatueHit(EntityDamageByEntityEvent event) {
+      if (!(event.getEntity() instanceof LivingEntity stone) || stone instanceof Player
+         || !(this.split.isBody(stone) || this.statueMobs.contains(stone.getUniqueId()))) {
+         return;
+      }
+
+      double health = stone.getHealth() - event.getFinalDamage();
+      if (health <= 0.0) {
+         return;   // the killing blow goes through, so death and kill credit work as normal
+      }
+
+      event.setCancelled(true);
+      // same half second of hit immunity vanilla gives, or spam clicking would shred it
+      if (stone.getNoDamageTicks() <= 10) {
+         stone.setHealth(health);
+         stone.setNoDamageTicks(20);
+         this.sfx(stone.getLocation(), "entity.armor_stand.hit", 1.0F, 1.0F);
+      }
+   }
+
    private void statue(LivingEntity var1) {
+      if (!(var1 instanceof Player)) {
+         int stoneTicks = this.i("blade_statue_time") * 20;
+         this.statueMobs.add(var1.getUniqueId());
+         Bukkit.getScheduler().runTaskLater(this, () -> this.statueMobs.remove(var1.getUniqueId()), stoneTicks);
+         this.pin(var1, stoneTicks);
+      }
+
       final int var2 = this.i("blade_statue_time");
       final Location feet = var1.getLocation();
       // the model has to last exactly as long as the statue, or it never reaches its burst frames
@@ -1372,8 +1405,6 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       }
 
       this.sfx(var1.getLocation(), "block.stone.break", 2.0F, 0.6F);
-      var1.getWorld().spawnParticle(Particle.BLOCK, var1.getLocation().add(0.0, 1.0, 0.0), 40, 0.4, 0.8, 0.4, 0.0, Material.STONE.createBlockData(), false);
-      ring(var1.getLocation().add(0.0, 0.1, 0.0), 1.2, 30, 200, 200, 210, 1.5F);
       final Location var6 = var1.getLocation();
       ItemDisplay var4t = null;
       if (this.b("use_pack")) {
@@ -1400,17 +1431,9 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
                   AngelsVsDemons.this.sfx(var6, "block.stone.break", 2.0F, 1.2F);
                   if (var6.getWorld() != null) {
-                     var6.getWorld().spawnParticle(Particle.BLOCK, var6.clone().add(0.0, 1.0, 0.0), 60, 0.5, 0.9, 0.5, 0.1, Material.STONE.createBlockData(), false);
                   }
 
                   this.cancel();
-               } else {
-                  if (var6.getWorld() != null) {
-                     var6.getWorld()
-                        .spawnParticle(
-                           Particle.DUST, var6.clone().add(0.0, 1.0, 0.0), 6, 0.3, 0.8, 0.3, 0.0, new DustOptions(Color.fromRGB(150, 150, 150), 2.0F), false
-                        );
-                  }
                }
             }
          })
@@ -1602,10 +1625,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private void flashbang(LivingEntity var1) {
       var1.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0));
       var1.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1));
-      this.blindEffect(var1, 40);
 
       this.sfx(var1.getLocation(), "entity.firework_rocket.blast", 2.0F, 1.3F);
-      var1.getWorld().spawnParticle(Particle.END_ROD, var1.getLocation().add(0.0, 1.0, 0.0), 25, 0.4, 0.6, 0.4, 0.0, null, false);
       ring(var1.getLocation().add(0.0, 1.0, 0.0), 1.0, 24, 255, 255, 230, 1.3F);
       ring(var1.getLocation().add(0.0, 1.0, 0.0), 1.8, 36, 255, 245, 190, 1.2F);
    }
