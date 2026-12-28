@@ -9,7 +9,6 @@ level_passive1: 0
 level_ability1: 1
 level_ability2: 2
 level_passive2: 3
-lose_all_levels_on_death: true
 
 # ---- resource pack (AngelsVsDemons.zip) ----
 use_pack: true
@@ -157,5 +156,3 @@ soul_duration: 4
 # souls gained for killing a mob (not a player) while holding the Demonic Blade. 0 = off
 soul_per_mob_kill: 1
 
-# when an angel dies they choose in a menu: stay an angel or become a demon (false = always become a demon)
-death_choice: true

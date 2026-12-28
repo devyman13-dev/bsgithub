@@ -208,6 +208,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       Bukkit.removeRecipe(new NamespacedKey(this, "angelic_blade"));
       Bukkit.removeRecipe(new NamespacedKey(this, "demonic_blade"));
       Bukkit.removeRecipe(new NamespacedKey(this, "rebirth"));
+      Bukkit.removeRecipe(new NamespacedKey(this, "corruption"));
       this.saveData();
    }
 
@@ -466,11 +467,25 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    ItemStack levelItem() {
-      return named(Material.ECHO_SHARD, "&aExtra Level", List.of("&bRight click to consume"));
+      return this.packItem(named(Material.ECHO_SHARD, "&aExtra Level", List.of("&bRight click to consume")), "avd:item/extra_level");
    }
 
    ItemStack rebirthItem() {
-      return named(Material.AMETHYST_SHARD, "&d&lRebirth", List.of("&7Become an Angel.. Again"));
+      return this.packItem(named(Material.AMETHYST_SHARD, "&d&lRebirth", List.of("&7Become an Angel.. Again")), "avd:item/rebirth");
+   }
+
+   ItemStack corruptionItem() {
+      return this.packItem(named(Material.AMETHYST_SHARD, "&4&lCorruption", List.of("&7Fall, and become a Demon")), "avd:item/corruption");
+   }
+
+   private ItemStack packItem(ItemStack item, String model) {
+      if (this.b("use_pack")) {
+         ItemMeta meta = item.getItemMeta();
+         meta.setItemModel(NamespacedKey.fromString(model));
+         item.setItemMeta(meta);
+      }
+
+      return item;
    }
 
    ItemStack blade(boolean var1) {
@@ -1699,6 +1714,21 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                   } else {
                      var3.sendMessage(c("&cOnly demons can be reborn"));
                   }
+               } else if (var4.getType() == Material.AMETHYST_SHARD && nameOf(var4).contains("Corruption")) {
+                  if (this.cd(var3, "item") > 0) {
+                     return;
+                  }
+
+                  this.setCd(var3, "item", 1);
+                  if (this.isAngel(var3)) {
+                     var4.setAmount(var4.getAmount() - 1);
+                     this.setRole(var3, "demon");
+                     this.sfx(var3.getLocation(), "entity.wither.spawn", 0.6F, 1.4F);
+                     var3.sendTitle(c("&4&lCORRUPTED"), c("&7You are now a &cDemon"), 10, 50, 10);
+                     var3.getWorld().spawnParticle(Particle.FLAME, var3.getLocation().add(0.0, 1.0, 0.0), 60, 0.6, 1.0, 0.6, 0.02, null, true);
+                  } else {
+                     var3.sendMessage(c("&cOnly angels can be corrupted"));
+                  }
                } else if (var4.getType() == Material.ECHO_SHARD && nameOf(var4).contains("Extra Level")) {
                   if (this.cd(var3, "item") > 0) {
                      return;
@@ -1905,21 +1935,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
          }
       }
 
-      if (this.b("lose_all_levels_on_death")) {
-         this.setLevel(var2, 0);
-      } else {
-         this.setLevel(var2, this.getLevel(var2) - 1);
-      }
-
-      if (this.isAngel(var2)) {
-         if (this.cfg.getBoolean("death_choice", true)) {
-            // they pick in a menu after respawning
-            this.askChoice.add(var3);
-         } else {
-            this.roles.put(var3, "demon");
-            this.refreshName(var2);
-            this.toNether.add(var3);
-         }
+      // a death costs one level and never changes your side
+      int before = this.getLevel(var2);
+      if (before > 0) {
+         this.setLevel(var2, before - 1);
       }
    }
 
@@ -2127,6 +2146,13 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       Bukkit.removeRecipe(var1);
       Bukkit.removeRecipe(var2);
       Bukkit.removeRecipe(var3);
+      NamespacedKey corruption = new NamespacedKey(this, "corruption");
+      Bukkit.removeRecipe(corruption);
+      ShapedRecipe dark = new ShapedRecipe(corruption, this.corruptionItem());
+      dark.shape(new String[]{"DDD", "DBD", "DDD"});
+      dark.setIngredient('D', Material.DIAMOND);
+      dark.setIngredient('B', Material.BLAZE_ROD);
+      Bukkit.addRecipe(dark);
       ShapedRecipe var4 = new ShapedRecipe(var1, this.blade(true));
       var4.shape(new String[]{"PHP", "HWH", "PHP"});
       var4.setIngredient('W', Material.NETHERITE_SWORD);
@@ -2314,8 +2340,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
                return true;
             }
 
-            var6.getInventory().addItem(new ItemStack[]{this.blade(true), this.blade(false), this.rebirthItem()});
-            var6.sendMessage(c("&aGave the Angelic Blade, Demonic Blade and Rebirth item"));
+            var6.getInventory().addItem(new ItemStack[]{this.blade(true), this.blade(false), this.rebirthItem(), this.corruptionItem()});
+            var6.sendMessage(c("&aGave the Angelic Blade, Demonic Blade Rebirth and Corruption items"));
             break;
          case "levelitem":
             if (var6 != null) {

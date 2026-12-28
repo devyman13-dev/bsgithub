@@ -37,7 +37,7 @@ commands:
     description: Stop trusting a player
     usage: /untrust <player>
   weapons:
-    description: Get both blades and a Rebirth item
+    description: Get both blades, Rebirth and Corruption
     permission: avd.admin
   levelitem:
     description: Get an Extra Level item
