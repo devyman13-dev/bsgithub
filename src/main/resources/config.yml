@@ -75,8 +75,10 @@ angel_icon: "&fAngel"
 demon_icon: "&cDemon"
 
 # ---- angel ----
-# speed level angels always have (0 = off)
-angel_speed: 2
+# health boost level both sides get at level 3
+level3_healthboost: 2
+# how many blocks the soul is thrown from its body
+soul_split_distance: 10
 healthboost: 2
 divine_cooldown: 20
 divine_blind: 3

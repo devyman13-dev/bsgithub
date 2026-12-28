@@ -2026,18 +2026,20 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
       for (Player var5 : Bukkit.getOnlinePlayers()) {
          int var3 = this.getLevel(var5);
+         int tier = Math.min(var3, 2);
          if (this.isAngel(var5)) {
-            int speed = this.cfg.getInt("angel_speed", 2);
-            if (speed > 0) {
-               var5.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, speed - 1));
+            // angels: level 1 = speed I, level 2 = speed II, level 3 adds health boost II
+            if (tier > 0) {
+               var5.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, tier - 1));
             }
-            if (var3 >= this.i("level_passive2")) {
-               var5.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, this.i("healthboost") - 1));
+            if (var3 >= 3) {
+               var5.addPotionEffect(new PotionEffect(PotionEffectType.HEALTH_BOOST, 60, this.cfg.getInt("level3_healthboost", 2) - 1));
             }
          } else {
+            // demons: fire resistance always, level 1 = strength I, level 2 and up = strength II
             var5.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 60, 0));
-            if (var3 >= this.i("level_passive2")) {
-               var5.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 60, this.i("strength") - 1));
+            if (tier > 0) {
+               var5.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 60, tier - 1));
             }
          }
       }

@@ -92,6 +92,11 @@ public final class SoulSplit implements Listener {
       this.splits.put(p.getUniqueId(), s);
       this.pending.put(p.getUniqueId(), s.mode);
       p.setGameMode(GameMode.SPECTATOR);
+      // throw the soul back and up, away from the body, still facing it
+      double away = this.pl.getConfig().getDouble("soul_split_distance", 10.0);
+      Location far = loc.clone().add(Math.sin(Math.toRadians(loc.getYaw())) * away, 3.0, -Math.cos(Math.toRadians(loc.getYaw())) * away);
+      far.setPitch(15.0F);
+      p.teleport(far);
       p.sendTitle("§b§lSOUL SPLIT", "§7Find your body and right click it", 5, 60, 10);
       p.getWorld().playSound(loc, "particle.soul_escape", 2.0F, 0.8F);
       final int limit = Math.max(3, seconds) * 20;
