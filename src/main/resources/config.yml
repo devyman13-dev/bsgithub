@@ -25,6 +25,8 @@ glyph_fog: ""
 glyph_fire: ""
 
 # ---- cosmetics (resource pack) ----
+# Rebirth and Corruption play a cutscene in spectator (false = change instantly)
+transform_cinematic: true
 # halo + angel wings for angels, horns + demon wings for demons
 # angel and demon wings
 wings: true

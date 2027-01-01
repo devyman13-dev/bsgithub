@@ -123,6 +123,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    private final Map<UUID, Location> lastPos = new HashMap<>();
    private final Map<UUID, Integer> spin = new HashMap<>();
    Cosmetics cosmetics;
+   Cinematic cinematic;
 
    public void onEnable() {
       this.saveDefaultConfig();
@@ -161,6 +162,8 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
       this.cosmetics = new Cosmetics(this);
       this.cosmetics.removeLeftovers();
       this.cosmetics.start();
+      this.cinematic = new Cinematic(this);
+      Bukkit.getPluginManager().registerEvents(this.cinematic, this);
       (new BukkitRunnable() {
          public void run() {
             AngelsVsDemons.this.secondTick();
@@ -199,6 +202,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    public void onDisable() {
       if (this.split != null) {
          this.split.shutdown();
+      }
+
+      if (this.cinematic != null) {
+         this.cinematic.shutdown();
       }
 
       if (this.cosmetics != null) {
@@ -475,7 +482,7 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    ItemStack corruptionItem() {
-      return this.packItem(named(Material.AMETHYST_SHARD, "&4&lCorruption", List.of("&7Fall, and become a Demon")), "avd:item/corruption");
+      return this.packItem(named(Material.PRISMARINE_SHARD, "&4&lCorruption", List.of("&7Fall, and become a Demon")), "avd:item/corruption");
    }
 
    private ItemStack packItem(ItemStack item, String model) {
@@ -1706,26 +1713,48 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
 
                   this.setCd(var3, "item", 1);
                   if (!this.isAngel(var3)) {
+                     boolean scene = this.b("use_pack") && this.cfg.getBoolean("transform_cinematic", true);
+                     String blocked = scene ? this.cinematic.blocked(var3) : null;
+                     if (blocked != null) {
+                        this.notify(var3, blocked);
+                        return;
+                     }
+
                      var4.setAmount(var4.getAmount() - 1);
                      this.setRole(var3, "angel");
-                     this.sfx(var3.getLocation(), "block.beacon.power_select", 2.0F, 1.5F);
-                     var3.sendTitle(c("&f&lREBORN"), c("&7You are an &fAngel &7once again"), 10, 50, 10);
-                     var3.getWorld().spawnParticle(Particle.END_ROD, var3.getLocation().add(0.0, 1.0, 0.0), 60, 0.6, 1.0, 0.6, 0.0, null, true);
+                     if (scene) {
+                        this.cinematic.start(var3, true);
+                     } else {
+                        this.sfx(var3.getLocation(), "block.beacon.power_select", 2.0F, 1.5F);
+                        var3.sendTitle(c("&f&lREBORN"), c("&7You are an &fAngel &7once again"), 10, 50, 10);
+                        var3.getWorld().spawnParticle(Particle.END_ROD, var3.getLocation().add(0.0, 1.0, 0.0), 60, 0.6, 1.0, 0.6, 0.0, null, true);
+                     }
                   } else {
                      var3.sendMessage(c("&cOnly demons can be reborn"));
                   }
-               } else if (var4.getType() == Material.AMETHYST_SHARD && nameOf(var4).contains("Corruption")) {
+               } else if (var4.getType() == Material.PRISMARINE_SHARD && nameOf(var4).contains("Corruption")) {
                   if (this.cd(var3, "item") > 0) {
                      return;
                   }
 
                   this.setCd(var3, "item", 1);
                   if (this.isAngel(var3)) {
+                     boolean scene = this.b("use_pack") && this.cfg.getBoolean("transform_cinematic", true);
+                     String blocked = scene ? this.cinematic.blocked(var3) : null;
+                     if (blocked != null) {
+                        this.notify(var3, blocked);
+                        return;
+                     }
+
                      var4.setAmount(var4.getAmount() - 1);
                      this.setRole(var3, "demon");
-                     this.sfx(var3.getLocation(), "entity.wither.spawn", 0.6F, 1.4F);
-                     var3.sendTitle(c("&4&lCORRUPTED"), c("&7You are now a &cDemon"), 10, 50, 10);
-                     var3.getWorld().spawnParticle(Particle.FLAME, var3.getLocation().add(0.0, 1.0, 0.0), 60, 0.6, 1.0, 0.6, 0.02, null, true);
+                     if (scene) {
+                        this.cinematic.start(var3, false);
+                     } else {
+                        this.sfx(var3.getLocation(), "entity.wither.spawn", 0.6F, 1.4F);
+                        var3.sendTitle(c("&4&lCORRUPTED"), c("&7You are now a &cDemon"), 10, 50, 10);
+                        var3.getWorld().spawnParticle(Particle.FLAME, var3.getLocation().add(0.0, 1.0, 0.0), 60, 0.6, 1.0, 0.6, 0.02, null, true);
+                     }
                   } else {
                      var3.sendMessage(c("&cOnly angels can be corrupted"));
                   }
@@ -2174,6 +2203,10 @@ public final class AngelsVsDemons extends JavaPlugin implements Listener, Comman
    }
 
    public boolean onCommand(CommandSender var1, Command var2, String var3, String[] var4) {
+      if (var1 instanceof Player watching && this.cinematic.active(watching)) {
+         return true;
+      }
+
       String var5 = var2.getName().toLowerCase(Locale.ROOT);
       Player var6 = var1 instanceof Player var7 ? var7 : null;
       switch (var5) {
